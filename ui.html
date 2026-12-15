@@ -152,14 +152,14 @@ input[type=checkbox]:disabled{opacity:.4;cursor:not-allowed}
 (function(){
  if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...args){this.textContent='';this.append(...args)};
  const alertUI=text=>{const el=document.getElementById('capture-note');if(el){el.textContent=text;el.className='tiny error'}const info=document.getElementById('status');if(info)info.textContent=text};
- addEventListener('error',e=>{if(e.message)alertUI('Ошибка панели 2.1, строка '+e.lineno+' · '+String(e.message).slice(0,120));});
- addEventListener('unhandledrejection',e=>alertUI('Ошибка панели 2.1 · '+String(e.reason?.message||'Проверьте настройки').slice(0,120)));
+ addEventListener('error',e=>{if(e.message)alertUI('Ошибка панели 2.2, строка '+e.lineno+' · '+String(e.message).slice(0,120));});
+ addEventListener('unhandledrejection',e=>alertUI('Ошибка панели 2.2 · '+String(e.reason?.message||'Проверьте настройки').slice(0,120)));
 })();
 
 try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),clear:()=>m.clear(),key:i=>Array.from(m.keys())[i]??null,get length(){return m.size}},configurable:true})}
 </script></head><body><div id="plugin-root">
 <header>
-<div class="row between"><h1>Banner Generator</h1><span class="tag" id="tag">2.1 α · Smart Framing</span></div>
+<div class="row between"><h1>Banner Generator</h1><span class="tag" id="tag">2.2 α · Adaptive</span></div>
 <p class="muted">Крупность объекта и кадрирование по форматам</p>
 <nav class="tabs" role="tablist" aria-label="Шаги работы"><button type="button" class="tab active" role="tab" id="tabbtn-master" data-tab="master" aria-selected="true" aria-controls="tab-master"><span class="step">01</span>Мастер</button><button type="button" class="tab" role="tab" id="tabbtn-content" data-tab="content" aria-selected="false" aria-controls="tab-content"><span class="step">02</span>Контент</button><button type="button" class="tab" role="tab" id="tabbtn-formats" data-tab="formats" aria-selected="false" aria-controls="tab-formats"><span class="step">03</span>Форматы</button><button type="button" class="tab" role="tab" id="tabbtn-look" data-tab="look" aria-selected="false" aria-controls="tab-look"><span class="step">04</span>Генерация</button><button type="button" class="tab" role="tab" id="tabbtn-result" data-tab="result" aria-selected="false" aria-controls="tab-result"><span class="step">05</span>Результат</button></nav>
 </header>
@@ -214,7 +214,7 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 <div class="panel" role="tabpanel" id="tab-look" aria-labelledby="tabbtn-look" hidden>
 <details class="section" id="crop-section" open><summary>Изображение и композиция</summary>
 <div id="sf-head">
- <div class="switchrow"><label for="sf-on"><b>Smart Framing</b> · 2.1</label><input id="sf-on" type="checkbox" class="toggle" checked></div>
+ <div class="switchrow"><label for="sf-on"><b>Smart Framing</b> · 2.2</label><input id="sf-on" type="checkbox" class="toggle" checked></div>
  <div id="sf-guide" class="tiny muted">Проверьте главную область. Для таксы обведите морду с чашкой, для предмета — весь предмет.</div>
  <div class="sf-switch"><button type="button" id="sf-inner" aria-pressed="true">Главное</button><button type="button" id="sf-outer" aria-pressed="false">Окружение</button></div>
  <div id="sf-detail" class="tiny">Розовая рамка остаётся в кадре. Обведите её мышью.</div>
@@ -222,7 +222,17 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 <div id="crop" class="crop" hidden><img id="visual-preview" alt="Обведите главный объект" draggable="false"><span id="subject-box" class="subject" hidden></span><span id="core-box" class="subject core" hidden></span><span id="cross" class="cross"></span></div>
 <div class="row between"><span id="subject-note" class="tiny muted">Главный объект: ищем…</span><button id="subject-auto" type="button">Найти заново</button></div>
 <div id="sf-controls">
+<div class="field"><label for="sf-mode">Композиция</label><select id="sf-mode">
+<option value="auto">Авто · по форме объекта и фона</option>
+<option value="scene">Сюжет · несколько объектов</option>
+<option value="object">Предмет · сохранить крупность</option>
+<option value="portrait">Персонаж · сохранить фокус</option>
+<option value="photo">Фотофон · увеличить заполнение</option>
+<option value="classic">Для сравнения · профиль 2.1</option></select></div>
+<div class="switchrow"><label for="sf-spare">Использовать запас фото за краями мастера</label><input id="sf-spare" class="toggle" type="checkbox" checked></div>
 <div class="field"><label for="sf-group">Группа форматов</label><select id="sf-group"><option value="4">Сторис · 1080 × 1920</option><option value="3">Вертикали · 1080 × 1350</option><option value="2">Квадраты · 1080 × 1080</option><option value="1">Горизонтали · 1920 × 1080</option><option value="5">Узкие вертикали · 160 × 600</option><option value="0">Полосы · 728 × 90</option></select></div>
+<div class="switchrow"><label for="sf-auto">Автокрупность для группы</label><input id="sf-auto" class="toggle" type="checkbox" checked></div>
+<p class="tiny muted" id="sf-hint"></p>
 <div class="sf-range"><label id="sf-axis" for="sf-size">Ширина объекта</label><input id="sf-size" type="range" min="15" max="96" step="1" value="70"><output id="sf-size-out">70%</output></div>
 <div class="sf-range"><label for="sf-x">Сдвиг по X</label><input id="sf-x" type="range" min="-36" max="36" step="1" value="0"><output id="sf-x-out">0%</output></div>
 <div class="sf-range"><label for="sf-y">Сдвиг по Y</label><input id="sf-y" type="range" min="-36" max="36" step="1" value="0"><output id="sf-y-out">0%</output></div>
@@ -334,7 +344,7 @@ function readCurrent(asChild=false,boot=false){
   const retry=!connected;
   captureTimer=setTimeout(()=>{
     finishCapture();
-    const text=connected?'Нет ответа на запрос выделения. Выберите один фрейм и повторите.':'Нет связи с Figma. Закройте плагин и откройте Banner Generator 2.1 Smart Framing из новой папки.';
+    const text=connected?'Нет ответа на запрос выделения. Выберите один фрейм и повторите.':'Нет связи с Figma. Закройте плагин и откройте Banner Generator 2.2 Adaptive из новой папки.';
     captureNote(text,'error');setStatus(text,'error');refresh();
   },9000);
   post(retry?{type:'ready'}:{type:'capture',useSelected:asChild,id:asChild?linkedId:''});
@@ -391,7 +401,7 @@ function disable(el,yes){el.disabled=yes;el.toggleAttribute('disabled',yes)}
 const sfDefaults=[80,39,47,63,70,86],sfKeys=['size','x','y'];
 let sfProfiles=sfDefaults.map(size=>({size,x:0,y:0})),sfCore=null,sfEditing='inner',sfDraft=null,sfLinks=[],sfWaiting=false;
 function sfRead(){
- return {enabled:bool('sf-on'),profiles:sfProfiles.map(p=>({...p})),core:sfCore||sfGetCore()};
+ return {enabled:bool('sf-on'),mode:val('sf-mode'),spare:bool('sf-spare'),profiles:sfProfiles.map(p=>({...p})),core:sfCore||sfGetCore()};
 }
 function sfGetCore(){
  if(!bool('sf-on'))return null;
@@ -401,6 +411,9 @@ function sfGetCore(){
 }
 function sfGroup(){
  const p=sfProfiles[Number(val('sf-group'))];
+ const choice=val('sf-mode'),auto=['auto','scene','photo'].includes(choice);
+ $('sf-auto').disabled=!auto;$('sf-auto').checked=auto&&!p.fixed;$('sf-spare').disabled=!auto;
+ $('sf-hint').textContent=auto&&!p.fixed?'Для широких сцен плагин может увеличить объект. Ползунок переключит группу на ручную крупность.':'Размер задан вручную. При нехватке места плагин уменьшит объект.';
  $('sf-axis').textContent=val('sf-group')==='0'?'Высота объекта':'Ширина объекта';
  for(const k of sfKeys){$('sf-'+k).value=p[k];$('sf-'+k+'-out').textContent=(p[k]>0&&k!=='size'?'+':'')+p[k]+'%';}
 }
@@ -414,6 +427,7 @@ function sfInvalidate(){
 function sfLoad(saved){
  sfClear();sfWaiting=false;sfCore=saved?.subjectManual?saved?.framing?.core||null:null;
  sfProfiles=sfDefaults.map((size,k)=>({...{size,x:0,y:0},...(saved?.framing?.profiles?.[k]||{})}));
+ $('sf-mode').value=saved?.framing?.mode||'auto';$('sf-spare').checked=saved?.framing?.spare!==false;
  $('sf-on').checked=saved?.framing?.enabled!==false;$('sf-group').value='4';sfGroup();sfEditing='inner';sfDraft=null;dragStart=null;
  $('sf-message').textContent='Настройка действует на всю группу. Если места мало, объект уменьшится.';
 }
@@ -462,7 +476,11 @@ function sfRender(m){
 for(const k of ['inner','outer'])$('sf-'+k).onclick=()=>{sfEditing=k;sfUi();drawSubject();};
 $('sf-group').onchange=sfGroup;
 $('sf-on').onchange=()=>{sfInvalidate();sfEditing='inner';sfUi();drawSubject();};
-for(const k of sfKeys)$('sf-'+k).oninput=()=>{sfProfiles[Number(val('sf-group'))][k]=Number(val('sf-'+k));sfGroup();sfInvalidate();};
+for(const id of ['sf-mode','sf-spare','sf-auto'])$(id).onchange=()=>{
+ if(id==='sf-auto')sfProfiles[Number(val('sf-group'))].fixed=!bool('sf-auto');
+ sfGroup();sfInvalidate();queueSave();
+};
+for(const k of sfKeys)$('sf-'+k).oninput=()=>{if(k==='size')sfProfiles[Number(val('sf-group'))].fixed=true;sfProfiles[Number(val('sf-group'))][k]=Number(val('sf-'+k));sfGroup();sfInvalidate();};
 $('sf-reset').onclick=()=>{const i=Number(val('sf-group'));sfProfiles[i]={size:sfDefaults[i],x:0,y:0};sfGroup();sfInvalidate();queueSave();};
 $('sf-preview').onclick=()=>{
  if(!master||running||analyzing)return;
@@ -588,7 +606,17 @@ function sceneStats(px,N){
       core={x:s.x+(s.w-w)*(right&&!left?.24:left&&!right?.76:.5),y:s.y,w,h};
     }
   }
-  return {luma:grid,busy,shade,edge,tint,subject,core};
+  const rims=[0,1,2,3].map(side=>{
+    const values=[[],[],[]];
+    for(let i=0;i<N;i++)for(let d=0;d<Math.max(2,Math.floor(N*.045));d++){
+      const j=side===0?i*N+d:side===1?i*N+N-1-d:side===2?d*N+i:(N-1-d)*N+i;
+      if(px[j*4+3]<240)continue;
+      for(let k=0;k<3;k++)values[k].push(px[j*4+k]);
+    }
+    if(!values[0].length)return shade;
+    return '#'+values.map(v=>v.sort((a,b)=>a-b)[Math.floor(v.length*.5)].toString(16).padStart(2,'0')).join('');
+  });
+  return {luma:grid,busy,shade,edge,tint,subject,core,rims};
 
 }
 // A lit object in a dark scene whose edges are not one flat colour: everything clearly brighter than the shadows.
@@ -667,7 +695,7 @@ function renderVariantPicker(){
   editingKey=sizes.some(s=>s.join('x')===editingKey)?editingKey:(sizes[0]?.join('x')||'');root.value=editingKey;renderVariantFields();
 }
 function selectedOverrides(){stashVariant();const result={};for(const size of getSizes()){const key=size.join('x');if(variantOverrides[key])result[key]=variantOverrides[key];}return result;}
-function options(){return {framing:sfRead(),protect:bool('protect'),autoInk:bool('autoInk'),checkRender:bool('checkRender'),enforceMinFont:bool('enforceMinFont'),variantOverrides:selectedOverrides(),preserveMaster:bool('preserveMaster'),visualMode:String(val('visualMode')),background:String(val('background')).slice(0,7),fit:String(val('fit')),focusX:Number(val('focusX')),focusY:Number(val('focusY')),zoom:Number(val('zoom')),minFont:Number(val('minFont')),visualSide:String(val('visualSide')),placement:String(val('placement')),fade:bool('fade'),trimLogo:bool('trimLogo'),outlineMissing:bool('outlineMissing'),aiPlan:String(val('aiPlan')),scrim:bool('scrim'),useAi:aiOn()&&subjectSource!=='user',aiScene:sceneAi,subjectManual:subjectSource==='user'&&!!subject,subject,luma:sceneInfo?.luma||null,busy:sceneInfo?.busy||null,tint:sceneInfo?.tint||null,shade:sceneInfo?.shade||null,edge:sceneInfo?.edge||null,imageFit:String(val('imageFit')),fillColor:String(val('fillColor')),extend:val('imageFit')!=='fill',platforms:[...activePlatforms],campaign:String(val('campaign')),alternates:alternates.map(a=>({id:a.id,subject:a.subject||null,luma:a.info?.luma||null,busy:a.info?.busy||null,tint:a.info?.tint||null,shade:a.info?.shade||null,edge:a.info?.edge||null,aiScene:a.ai||null}))};}
+function options(){return {framing:sfRead(),protect:bool('protect'),autoInk:bool('autoInk'),checkRender:bool('checkRender'),enforceMinFont:bool('enforceMinFont'),variantOverrides:selectedOverrides(),preserveMaster:bool('preserveMaster'),visualMode:String(val('visualMode')),background:String(val('background')).slice(0,7),fit:String(val('fit')),focusX:Number(val('focusX')),focusY:Number(val('focusY')),zoom:Number(val('zoom')),minFont:Number(val('minFont')),visualSide:String(val('visualSide')),placement:String(val('placement')),fade:bool('fade'),trimLogo:bool('trimLogo'),outlineMissing:bool('outlineMissing'),aiPlan:String(val('aiPlan')),scrim:bool('scrim'),useAi:aiOn()&&subjectSource!=='user',aiScene:sceneAi,subjectManual:subjectSource==='user'&&!!subject,subject,luma:sceneInfo?.luma||null,busy:sceneInfo?.busy||null,rims:sceneInfo?.rims,tint:sceneInfo?.tint||null,shade:sceneInfo?.shade||null,edge:sceneInfo?.edge||null,imageFit:String(val('imageFit')),fillColor:String(val('fillColor')),extend:val('imageFit')!=='fill',platforms:[...activePlatforms],campaign:String(val('campaign')),alternates:alternates.map(a=>({id:a.id,subject:a.subject||null,luma:a.info?.luma||null,busy:a.info?.busy||null,rims:a.info?.rims,core:a.info?.core,tint:a.info?.tint||null,shade:a.info?.shade||null,edge:a.info?.edge||null,aiScene:a.ai||null}))};}
 const defaults={protect:true,autoInk:true,checkRender:true,campaign:'',exportFormat:'platform',imageFit:'auto',fillColor:'edge',scrim:true,enforceMinFont:true,preserveMaster:false,visualMode:'auto',fit:'cover',focusX:50,focusY:50,zoom:100,minFont:12,visualSide:'auto',placement:'auto',fade:true,trimLogo:true,outlineMissing:true,aiPlan:''};
 function applySettings(saved){
   sfLoad(saved?.options);
@@ -936,14 +964,14 @@ $('export-reviewed').onchange=()=>{
 };
 $('qa-download').onclick=()=>{
   const col=v=>'"'+String(v??'').replace(/^[\s]*[=+@-]/,s=>"'"+s).replace(/"/g,'""')+'"';
-  const lines=[['Сборка','Мастер','Размер','Статус','Режим','Композиция','Проверено схем','Допустимо','Видно, %','Перекрыто, %','Коррекция','Контраст по ролям','Шрифты, px','Замечания']];
+  const lines=[['Сборка','Мастер','Размер','Статус','Режим','Композиция','Проверено схем','Допустимо','Объект в кадре, %','Покрытие фото, %','Перекрыто, %','Коррекция','Контраст по ролям','Шрифты, px','Замечания']];
   for(const r of qaRows){
     const q=r.qa||{}, values=q.readings||[];
-    lines.push([r.build||'2.1.0-alpha.1',q.source||master?.name||'',r.w+'×'+r.h,r.status,q.mode,q.layout,q.tried,q.available,q.visible,q.overlap,(q.adjustments||[]).join(' / '),
+    lines.push([r.build||'2.2.0-alpha.1',q.source||master?.name||'',r.w+'×'+r.h,r.status,q.mode,q.layout,q.tried,q.available,q.visible,q.coverage,q.overlap,(q.adjustments||[]).join(' / '),
       values.map(x=>x.role+' '+(x.ratio?x.ratio+':1':'н/д')+' (цель '+x.target+')').join(' / '),
       values.filter(x=>x.px).map(x=>x.role+' '+x.px).join(' / '),r.issues.map(x=>x.code+' — '+x.text).join(' / ')]);
   }
-  download('Banner-Generator-2.1-results.csv',new TextEncoder().encode('\uFEFF'+lines.map(a=>a.map(col).join(';')).join('\r\n')),'text/csv;charset=utf-8');
+  download('Banner-Generator-2.2-results.csv',new TextEncoder().encode('\uFEFF'+lines.map(a=>a.map(col).join(';')).join('\r\n')),'text/csv;charset=utf-8');
 };
 
 window.addEventListener('message',e=>{const m=e.data?.pluginMessage;if(!m||typeof m.type!=='string'||m.bridge!==bridge)return;
@@ -1017,7 +1045,7 @@ function renderResults(res,cnt){const root=$('results');root.replaceChildren();
     const ul=document.createElement('ul');for(const i of r.issues){const x=document.createElement('li');x.textContent=i.text;ul.append(x);}body.append(head,ul);
     if(r.qa){
       const desc=document.createElement('div');desc.className='detail';
-      const q=r.qa, parts=[q.mode];if(q.tried){parts.push(q.layout,'Схем проверено '+q.tried,q.available?'Вариант '+(q.rank+1)+' из '+q.available:'Нет подходящей схемы');}if(q.visible!=null)parts.push('В кадре '+q.visible+'%');if(q.overlap!=null)parts.push('Перекрыто '+q.overlap+'%');
+      const q=r.qa, parts=[q.mode];if(q.tried){parts.push(q.layout,'Схем проверено '+q.tried,q.available?'Вариант '+(q.rank+1)+' из '+q.available:'Нет подходящей схемы');}if(q.visible!=null)parts.push('Объект в кадре '+q.visible+'%');if(q.overlap!=null)parts.push('Перекрыто '+q.overlap+'%');
       desc.textContent=parts.join(' · ');body.append(desc);
       if(q.adjustments.length){const a=document.createElement('div');a.className='fix';a.textContent=q.adjustments.join(' · ');body.append(a);}
     }

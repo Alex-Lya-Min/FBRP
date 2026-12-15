@@ -1,5 +1,5 @@
 {
-  "name": "Banner Generator 2.1 Smart Framing",
+  "name": "Banner Generator 2.2 Adaptive",
   "api": "1.0.0",
   "main": "code.js",
   "documentAccess": "dynamic-page",

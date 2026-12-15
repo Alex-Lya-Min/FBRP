@@ -1,4 +1,4 @@
-// Banner Generator 2.1 Smart Framing — local layout engine. Optional AI framing: one small request per master with the user's own key,
+// Banner Generator 2.2 Adaptive — local layout engine. Optional AI framing: one small request per master with the user's own key,
 // the answer is the scene geometry only; every format is still computed locally.
 // Author: Алексей Лямин (Alex Lyamin) · https://alexlyamin.framer.website/ru-home
 type Role = 'mark'|'logo'|'headline'|'date'|'body'|'cta'|'visual';
@@ -15,14 +15,14 @@ type Layout = {kind:string;variant?:string;logo:Box;text:Box;align:Align;ctaInSt
 type Rect01 = {x:number;y:number;w:number;h:number};
 // Typographic proportions measured on the master: sizes relative to the headline and gaps in headline units.
 type Metrics = {head:number;date:number;body:number;cta:number;logoH:number;gapDate:number;gapBody:number;gapCta:number;mw:number;mh:number;headEm:number;stack?:{role:Role;gap:number}[];textBox:Rect01|null;visualBox:Rect01|null;textLum:number|null};
-type Options = {framing?:Framing;context?:Rect01|null;choice?:number;uncertain?:boolean;protect?:boolean;autoInk?:boolean;checkRender?:boolean;enforceMinFont?:boolean;variantOverrides?:Record<string,Overrides>;preserveMaster?:boolean;visualMode?:string;isBackground?:boolean;background:string;fit:string;focusX:number;focusY:number;zoom:number;minFont:number;headlineScale:number;visualSide:string;fade:boolean;trimLogo:boolean;outlineMissing:boolean;aiPlan?:string;subject?:Rect01|null;luma?:number[]|null;focusOverride?:boolean;scrim?:boolean;shade?:string;tint?:string;edge?:string|null;extend?:boolean;alternates?:AltMaster[];platforms?:string[];campaign?:string;placement?:string;textPos?:string;busy?:number[]|null;subjectGuessed?:boolean;useAi?:boolean;aiScene?:AiScene|null;aiAnchor?:string;subjectManual?:boolean;imageFit?:string;fillColor?:string};
+type Options = {rims?:string[];framing?:Framing;context?:Rect01|null;choice?:number;uncertain?:boolean;protect?:boolean;autoInk?:boolean;checkRender?:boolean;enforceMinFont?:boolean;variantOverrides?:Record<string,Overrides>;preserveMaster?:boolean;visualMode?:string;isBackground?:boolean;background:string;fit:string;focusX:number;focusY:number;zoom:number;minFont:number;headlineScale:number;visualSide:string;fade:boolean;trimLogo:boolean;outlineMissing:boolean;aiPlan?:string;subject?:Rect01|null;luma?:number[]|null;focusOverride?:boolean;scrim?:boolean;shade?:string;tint?:string;edge?:string|null;extend?:boolean;alternates?:AltMaster[];platforms?:string[];campaign?:string;placement?:string;textPos?:string;busy?:number[]|null;subjectGuessed?:boolean;useAi?:boolean;aiScene?:AiScene|null;aiAnchor?:string;subjectManual?:boolean;imageFit?:string;fillColor?:string};
 // AI framing of a picture: what must stay visible (subject), what is enough when space is tight (core),
 // how to align a tall object, and for each class of proportions whether the whole subject or only its core is kept.
 // hash ties the answer to the analysed picture, so a cached answer is reused and never applied to another image.
 type AiFit='whole'|'core';
 type AiScene={hash:string;model:string;label:string;subject:Rect01;core:Rect01|null;anchor:'top'|'center'|'bottom';formats:{strip:AiFit;wide:AiFit;square:AiFit;tall:AiFit}};
 // Extra masters for other proportions, with the panel's analysis of their background.
-type AltMaster={id:string;subject?:Rect01|null;luma?:number[]|null;busy?:number[]|null;shade?:string;tint?:string;edge?:string|null;aiScene?:AiScene|null};
+type AltMaster={rims?:string[];core?:Rect01|null;id:string;subject?:Rect01|null;luma?:number[]|null;busy?:number[]|null;shade?:string;tint?:string;edge?:string|null;aiScene?:AiScene|null};
 type Overrides = Partial<Pick<Options,'choice'|'focusX'|'focusY'|'zoom'|'headlineScale'|'visualSide'|'preserveMaster'|'textPos'|'imageFit'>>;
 type UiMessage = {alternative?:number;bridge?:string;useSelected?:boolean;job?:number;measurements?:unknown;ticket?:number;exportReviewed?:boolean;type:string;altId?:string;config?:unknown;masterId?:string;batchId?:string;ids?:string[];fromSelection?:boolean;confirmed?:boolean;trialSize?:Size;visualMode?:string;id?:string;roles:Record<Role,string>;sizes:Size[];options:Options};
 function isDesign(n:BaseNode):n is DesignNode{return ['FRAME','GROUP','COMPONENT','INSTANCE','TEXT','RECTANGLE','ELLIPSE','VECTOR','BOOLEAN_OPERATION','POLYGON','STAR','LINE'].includes(n.type);}
@@ -62,7 +62,7 @@ function platformRules(ids:string[]|undefined,w:number,h:number){
 }
 const ROLE_KEYS: Role[] = ['logo','headline','date','body','cta','mark','visual'];
 const ROLE_NAMES = {mark:'Маркировка',logo:'Логотип',headline:'Заголовок',date:'Дата / надпись',body:'Дополнительный текст',cta:'Кнопка',visual:'Изображение'};
-const DATA_NS='BannerGenerator21',PREVIOUS_NS='BannerAdaptLocalV1',BUILD='2.1.0-alpha.1';
+const DATA_NS='BannerGenerator22',PREVIOUS_NS='BannerAdaptLocalV1',BUILD='2.2.0-alpha.1';
 const AUTHOR_URL='https://alexlyamin.framer.website/ru-home';
 let masterId = '', busy = false, cancelled = false;
 const cloneData = <T>(value:T):T => JSON.parse(JSON.stringify(value));
@@ -544,8 +544,8 @@ function rawVisualGeometry(aw:number,ah:number,box:Box,target:Box,options:Option
 // The same resolver drives both the candidate score and the node drawn in Figma.
 // Smart Framing. All object rectangles are normalized to the source scene.
 // For strips the reference axis is height. For the other families it is width.
-type FramingProfile={size:number;x:number;y:number};
-type Framing={enabled:boolean;core:Rect01|null;profiles:FramingProfile[]};
+type FramingProfile={fixed?:boolean;size:number;x:number;y:number};
+type Framing={mode?:string;spare?:boolean;enabled:boolean;core:Rect01|null;profiles:FramingProfile[]};
 const SF_BASE=[80,39,47,63,70,86];
 function sfFamily(w:number,h:number){
   const r=w/h;return r>=3.4?0:r>=1.38?1:r>=.87?2:r>=.645?3:r>=.4?4:5;
@@ -555,9 +555,9 @@ function sfClean(value:unknown):Framing{
   const profiles=SF_BASE.map((fallback,i)=>{
     const v=record(p[i])?p[i]:{};
     const read=(x:unknown,d:number,lo:number,hi:number)=>typeof x==='number'&&Number.isFinite(x)?clamp(Math.round(x),lo,hi):d;
-    return {size:read(v.size,fallback,15,96),x:read(v.x,0,-36,36),y:read(v.y,0,-36,36)};
+    return {fixed:v.fixed===true,size:read(v.size,fallback,15,96),x:read(v.x,0,-36,36),y:read(v.y,0,-36,36)};
   });
-  return {enabled:a.enabled!==false,core:validSubject(a.core),profiles};
+  return {mode:adMode(a.mode),spare:a.spare!==false,enabled:a.enabled!==false,core:validSubject(a.core),profiles};
 }
 function sfActive(o:Options){
   return !!(o.framing?.enabled&&o.subject&&!o.preserveMaster&&canProtect(o)&&o.fit!=='contain');
@@ -566,6 +566,115 @@ function sfAim(o:Options,w:number,h:number){
   const i=sfFamily(w,h),p=o.framing!.profiles[i];
   return {p,band:i===0,dim:i===0?h:w};
 }
+type Extension = {x:number;y:number;w:number;h:number};
+const UNIT:Extension={x:0,y:0,w:1,h:1};
+const AD_MODES:Record<string,string>={auto:'Авто',scene:'Сюжет',object:'Предмет',portrait:'Персонаж',photo:'Фотофон',classic:'Профиль 2.1'};
+function adMode(v:unknown){return typeof v==='string'&&Object.prototype.hasOwnProperty.call(AD_MODES,v)?v:'auto';}
+function adColors(a:unknown):string[]|undefined{
+  return Array.isArray(a)&&a.length===4&&a.every(k=>!!hexOrUndef(k))?a.slice():undefined;
+}
+function adType(o:Options,aw:number,ah:number){
+  const mode=adMode(o.framing?.mode);
+  if(mode!=='auto')return mode;
+  if(!o.isBackground)return 'object';
+  const s=o.subject!,a=o.context||s;
+  if(a.w>=.59&&aw*a.w>1.16*ah*a.h&&s.w>=.39)return 'scene';
+  if(a.h>s.h*1.35&&s.w<.46)return 'portrait';
+  if(o.edge)return 'object';
+  if(s.w>.55||s.h>.68||aw/ah>1.17&&s.w>.40)return 'photo';
+  return 'object';
+}
+// Only extend from a single full-bleed photographic paint. Never unclip the
+// source document, groups, other text or decorations outside the artwork.
+function adSpare(n:DesignNode):Extension{
+  if(n.type!=='FRAME'||n.name!=='Фон · сцена мастера'||!n.clipsContent)return UNIT;
+  const b=n.absoluteBoundingBox;if(!b||!b.width||!b.height)return UNIT;
+  const choices: {box:Extension;paint:ImagePaint}[]=[];
+  for(const leaf of descendants(n,3000)){
+    if(leaf.type!=='RECTANGLE'||!Array.isArray(leaf.fills)||leaf.cornerRadius||leaf.isMask||leaf.opacity<.995)continue;
+    const fills=leaf.fills.filter(p=>p.visible!==false);
+    if(fills.length!==1)continue;
+    const p=fills[0];
+    if(p.type!=='IMAGE'||(p.blendMode&&p.blendMode!=='NORMAL')||!['FILL','CROP'].includes(p.scaleMode)||!p.imageHash||(p.opacity??1)<.995)continue;
+    const a=leaf.absoluteBoundingBox;if(!a||a.x>b.x+.1||a.y>b.y+.1||a.x+a.width<b.x+b.width-.1||a.y+a.height<b.y+b.height-.1)continue;
+    let ok=true;
+    for(let t:BaseNode|null=leaf;t&&t!==n;t=t.parent){
+      if(('rotation'in t&&Math.abs(t.rotation)>.001)||('opacity'in t&&t.opacity<.995)||('isMask'in t&&t.isMask)||
+         ('blendMode'in t&&!['NORMAL','PASS_THROUGH'].includes(t.blendMode))||
+         ('children'in t&&t.children.some(c=>'isMask'in c&&c.isMask))){ok=false;break;}
+    }
+    const tr=leaf.absoluteTransform;
+    if(!ok||tr[0][0]<.999||tr[1][1]<.999)continue;
+    const box={x:(a.x-b.x)/b.width,y:(a.y-b.y)/b.height,w:a.width/b.width,h:a.height/b.height};
+    if(p.scaleMode==='CROP'){
+      const m=p.imageTransform;
+      if(!m||Math.abs(m[0][1])>.00001||Math.abs(m[1][0])>.00001)continue;
+      const sx=m[0][0],sy=m[1][1],tx=m[0][2],ty=m[1][2];
+      if(!(sx>.01&&sy>.01&&tx>=-.001&&ty>=-.001&&sx+tx<=1.001&&sy+ty<=1.001))continue;
+      const outer={x:box.x-tx*box.w/sx,y:box.y-ty*box.h/sy,w:box.w/sx,h:box.h/sy};
+      if(outer.x>.001||outer.y>.001||outer.x+outer.w<.999||outer.y+outer.h<.999)continue;
+      choices.push({box:outer,paint:{...p,imageTransform:[[1,0,0],[0,1,0]]}});
+    }else choices.push({box,paint:p});
+  }
+  if(choices.length!==1)return UNIT;
+  const {box,paint}=choices[0];
+  if(box.w>4||box.h>4||box.w<=1.005&&box.h<=1.005)return UNIT;
+  // In a plain photo scene a single continuous paint avoids a hairline
+  // caused by the edge of a second, clipped copy at fractional positions.
+  const source=n.children[0];
+  const plain=(t:SceneNode):boolean=>{
+    if(('effects'in t&&t.effects.some(e=>e.visible!==false))||('strokes'in t&&t.strokes.length))return false;
+    if(t.type==='RECTANGLE')return true;
+    if(!('children'in t))return false;
+    const visible=t.children.filter(c=>c.visible&&c.opacity>0&&!(
+      c.type==='FRAME'&&!c.children.length&&!c.effects.length&&!c.strokes.length&&Array.isArray(c.fills)&&!c.fills.length));
+    return visible.length===1&&plain(visible[0]);
+  };
+  const simple=source&&plain(source);
+  let spare:RectangleNode|null=null;
+  try{
+    spare=figma.createRectangle();n.insertChild(0,spare);
+    spare.name='Запас исходной фотографии';spare.resize(b.width*box.w,b.height*box.h);
+    spare.x=box.x*b.width;spare.y=box.y*b.height;spare.fills=[paint];spare.locked=true;
+    n.clipsContent=false;
+    if(simple)source.visible=false;
+    else if('clipsContent'in source)source.clipsContent=true;
+    return box;
+  }catch(_e){if(spare&&!spare.removed)spare.remove();return UNIT;}
+}
+function adMix(a:RGB,b:RGB,t:number):RGB{return {r:a.r+(b.r-a.r)*t,g:a.g+(b.g-a.g)*t,b:a.b+(b.b-a.b)*t};}
+function adFill(o:Options,frame:FrameNode){
+  if(o.fillColor==='custom'||o.edge)return rgb(edgeHex(o));
+  const title=frame.children.find(t=>t.name===ROLE_NAMES.headline);
+  const c=title&&qaSolid(title)?.ink;
+  const light=c?c[0]*.213+c[1]*.715+c[2]*.072>145:luminance(rgb(o.background))<.32;
+  const tone=light?o.shade:o.tint;
+  if(!tone)return rgb(edgeHex(o));
+  const base=rgb(tone);
+  return light&&luminance(base)>.16?adMix(base,{r:0,g:0,b:0},.55):base;
+}
+// Each fade runs from the outer canvas edge inward. Start at the scene's
+// deepest shade, meet a separate sampled colour, then blend into the photo.
+function adEdges(crop:FrameNode,im:Box,obj:Box,o:Options,c:RGB){
+  const W=crop.width,H=crop.height,mc=Math.min(im.w,im.h),left=im.x,right=im.x+im.w,top=im.y,bottom=im.y+im.h;
+  const sides=[left,W-right,top,H-bottom],room=[obj.x-left,right-obj.x-obj.w,obj.y-top,bottom-obj.y-obj.h];
+  const tr:Transform[]=[[[1,0,0],[0,1,0]],[[-1,0,1],[0,1,0]],[[0,1,0],[1,0,0]],[[0,-1,1],[1,0,0]]];
+  for(let i=0;i<4;i++){
+    const gap=sides[i];if(gap<=.5)continue;
+    const feather=Math.max(.1,Math.min(room[i]*.78,mc*.15,Math.min(W,H)*.25));
+    const depth=gap+feather,t=gap/depth;
+    const sample=o.fillColor==='custom'||o.edge||!o.rims?c:rgb(o.rims[i]);
+    const rim=adMix(c,sample,.6);
+    const rect=figma.createRectangle();crop.appendChild(rect);
+    rect.name='Фон · '+['слева','справа','сверху','снизу'][i];
+    rect.resize(i<2?depth:W,i<2?H:depth);rect.x=i===1?W-depth:0;rect.y=i===3?H-depth:0;
+    rect.fills=[{type:'GRADIENT_LINEAR',gradientTransform:tr[i],gradientStops:[
+      {position:0,color:{...c,a:1}},{position:t*.42,color:{...c,a:1}},
+      {position:t,color:{...rim,a:1}},{position:t+(1-t)*.48,color:{...rim,a:.38}},{position:1,color:{...sample,a:0}}]}];
+    rect.locked=true;
+  }
+}
+
 function sfPlace(frame:FrameNode,b:Layout,w:number,h:number,o:Options):Mapper|null{
   const crop=frame.children.find(n=>n.name==='Изображение · кадрирование');
   if(!crop||crop.type!=='FRAME'||!sfActive(o)||!crop.children.length)return null;
@@ -578,7 +687,20 @@ function sfPlace(frame:FrameNode,b:Layout,w:number,h:number,o:Options):Mapper|nu
   const x0=inset,x1=W-inset,y0=Math.max(inset,h*rules.safeTop-ay+inset),
         y1=Math.min(H-inset,h*(1-rules.safeBottom)-ay-inset);
   if(x1<=x0||y1<=y0)return null;
-  const goal=p.size*.01*dim/(band?sh:sw),cap=Math.min(goal,(x1-x0)/sw,(y1-y0)/sh);
+  const goal=p.size*.01*dim/(band?sh:sw),limit=Math.min((x1-x0)/sw,(y1-y0)/sh),cap=Math.min(goal,limit);
+  const kind=adType(o,aw,ah),modern=kind!=='classic'&&!!o.isBackground;
+  const grow=modern&&!p.fixed&&(kind==='scene'||kind==='photo');
+  const ext=modern&&(kind==='scene'||kind==='photo')&&o.framing?.spare!==false?adSpare(n):UNIT;
+  const target=band?.6:kind==='photo'?1:.93;
+  const cover=Math.max(W/(aw*ext.w),H/(ah*ext.h));
+  const maxK=grow?Math.min(limit,goal*(band?1.18:kind==='photo'?2.15:1.75),Math.max(goal,cover*1.04)):cap;
+  const factors=[1,.93,.84,.73,.60,.46,.32];
+  const scales=factors.map(v=>cap*v);
+  if(maxK>cap+.00001){
+    for(const z of [1.08*cap,1.18*cap,1.28*cap,1.42*cap,1.56*cap,cover*target,cover,maxK]){
+      if(z<=maxK&&z>cap&&!scales.some(t=>Math.abs(t-z)<.001*cap))scales.push(z);
+    }
+  }
   const free:Box[]=[];
   for(const k of QA_ROLES){
     const c=frame.children.find(t=>t.name===ROLE_NAMES[k]),r=c&&relBox(c,frame);
@@ -587,16 +709,21 @@ function sfPlace(frame:FrameNode,b:Layout,w:number,h:number,o:Options):Mapper|nu
     free.push({x:r.x-ax-g,y:r.y-ay-g,w:r.w+g*2,h:r.h+g*2});
   }
   const tx=b.visual.x-ax+b.visual.w*.5,ty=b.visual.y-ay+b.visual.h*.5;
-  const baseX=tx+p.x*w/100,baseY=ty+p.y*h/100;
+  const extraHeadroom=kind==='portrait'&&o.framing?.mode==='portrait'&&!p.y?Math.min(h*.035,Math.max(0,s.y-a.y)*ah*cap*.25):0;
+  const baseX=tx+p.x*w/100,baseY=ty+p.y*h/100+extraHeadroom;
   const bounds={x:0,y:0,w:W,h:H};
   let best=Infinity,win={x:0,y:0,k:cap};
   // Try the requested size first. Use free edges of actual laid-out labels as
   // anchors so a short headline can give room back to the picture.
-  for(const f of [1,.93,.84,.73,.60,.46,.32]){
-    const k=cap*f,iw=aw*k,ih=ah*k,bw=sw*k,bh=sh*k;
+  for(const k of scales){
+    const iw=aw*k,ih=ah*k,bw=sw*k,bh=sh*k;
     const offsetX=iw*(s.x+s.w/2),offsetY=ih*(s.y+s.h/2);
     const xa=x0+bw/2,xb=x1-bw/2,ya=y0+bh/2,yb=y1-bh/2;
     const xs=[baseX,offsetX,W-iw+offsetX,W/2,xa,xb],ys=[baseY,offsetY,H-ih+offsetY,H/2,ya,yb];
+    if(grow){
+      xs.push(offsetX-ext.x*iw,W+offsetX-(ext.x+ext.w)*iw);
+      ys.push(offsetY-ext.y*ih,H+offsetY-(ext.y+ext.h)*ih);
+    }
     for(const z of free){xs.push(z.x-bw/2,z.x+z.w+bw/2);ys.push(z.y-bh/2,z.y+z.h+bh/2);}
     const uniq=(v:number[],lo:number,hi:number)=>[...new Set(v.map(t=>clamp(t,lo,hi)))];
     const xx=uniq(xs,xa,xb),yy=uniq(ys,ya,yb);
@@ -605,11 +732,13 @@ function sfPlace(frame:FrameNode,b:Layout,w:number,h:number,o:Options):Mapper|nu
       const obj={x:cx-bw/2,y:cy-bh/2,w:bw,h:bh};
       const near={x:x+iw*a.x,y:y+ih*a.y,w:iw*a.w,h:ih*a.h};
       const dx=(cx-baseX)/W,dy=(cy-baseY)/H;
-      const pad=1-overlap(bounds,{x,y,w:iw,h:ih})/(W*H);
+      const pad=1-overlap(bounds,{x:x+ext.x*iw,y:y+ext.y*ih,w:iw*ext.w,h:ih*ext.h})/(W*H);
       const lost=1-overlap(bounds,near)/Math.max(.0001,area(near));
       const seam=(x>.5&&s.x<.065?1:0)+(x+iw<W-.5&&s.x+s.w>.935?1:0)
         +(y>.5&&s.y<.065?1:0)+(y+ih<H-.5&&s.y+s.h>.935?1:0);
-      let cost=(1-k/goal)*5+dx*dx*(p.x?58:15)+dy*dy*(p.y?58:15)+pad*(band?.65:2.4)+lost*.85+seam*.85;
+      const scaleCost=k<=goal?(1-k/goal)*5:Math.log(k/goal)*(band?.42:1.05);
+      const coverageCost=grow?pad*(band?1.2:1.85)+Math.max(0,target-1+pad)*(band?1.8:6.5):pad*(band?.65:2.4);
+      let cost=scaleCost+dx*dx*(p.x?58:15)+dy*dy*(p.y?58:15)+coverageCost+lost*(grow?.61:.85)+seam*.85;
       if(cost>=best)continue;
       for(const z of free){
         const cov=overlap(z,obj)/Math.max(.001,Math.min(area(obj),area(z)));
@@ -618,13 +747,17 @@ function sfPlace(frame:FrameNode,b:Layout,w:number,h:number,o:Options):Mapper|nu
       }
       if(cost<best){best=cost;win={x,y,k};}
     }
-    if((1-cap*f/goal)*5>best)break;
+    if(!grow&&(1-k/goal)*5>best)break;
   }
   for(const c of crop.children.slice(1))c.remove();
   rescaleSafe(n,win.k);n.x=win.x;n.y=win.y;
-  const color=rgb(edgeHex(o));
+  const color=modern&&(kind==='scene'||kind==='photo')?adFill(o,frame):rgb(edgeHex(o));
+  const im={x:n.x+ext.x*n.width,y:n.y+ext.y*n.height,w:ext.w*n.width,h:ext.h*n.height};
   crop.fills=[{type:'SOLID',color}];
-  edgeFades(crop,n.x,n.y,n.width,n.height,color,s);
+  if(modern&&(kind==='scene'||kind==='photo'))adEdges(crop,im,{x:n.x+s.x*n.width,y:n.y+s.y*n.height,w:n.width*s.w,h:n.height*s.h},o,color);
+  else edgeFades(crop,n.x,n.y,n.width,n.height,color,s);
+  const ratio=overlap(bounds,im)/(W*H);
+  crop.setSharedPluginData(DATA_NS,'adInfo',JSON.stringify({kind,ratio,spare:ext!==UNIT,auto:grow}));
   crop.setSharedPluginData(DATA_NS,'sfCost',String(best));
   crop.setSharedPluginData(DATA_NS,'autoFit','');
   return (u,v)=>({x:ax+n.x+u*n.width,y:ay+n.y+v*n.height});
@@ -634,11 +767,15 @@ function sfReview(frame:FrameNode,o:Options,map:Mapper|null,qa:QaReport,issues:I
   if(!crop||!map||!o.subject||!crop.getSharedPluginData(DATA_NS,'sfCost'))return;
   const box=qaBox(o.subject,map),{p,band,dim}=sfAim(o,frame.width,frame.height);
   const actual=Math.round(100*(band?box.h:box.w)/dim);
-  qa.adjustments.push('Smart Framing · '+(band?'высота ':'ширина ')+actual+'% из '+p.size+'%');
+  const meta=JSON.parse(crop.getSharedPluginData(DATA_NS,'adInfo')||'{}');
+  qa.adjustments.push('Smart Framing · '+AD_MODES[adMode(meta.kind)]+' · '+(band?'высота ':'ширина ')+actual+'%'+(meta.auto?' · авто':' · запрос '+p.size+'%'));
   if(actual<p.size*.72)issues.push({level:'warning',code:'subject-small',text:'Крупность ограничена свободным местом. Уточните рамку или поменяйте схему.'});
-  const image=qaBox({x:0,y:0,w:1,h:1},map);
-  const ratio=overlap(image,{x:0,y:0,w:frame.width,h:frame.height})/(frame.width*frame.height);
-  if(!band&&o.isBackground&&ratio<.58)issues.push({level:'warning',code:'padding',text:'Фото покрывает только '+Math.round(ratio*100)+'% баннера. Проверьте фон.'});
+  if(o.isBackground&&Number.isFinite(meta.ratio)){
+    qa.coverage=Math.round(100*meta.ratio);
+    qa.adjustments.push('Фото '+qa.coverage+'%'+(meta.spare?' · с запасом оригинала':''));
+    if(qa.coverage<85&&!band&&!o.edge)issues.push({level:'warning',code:'padding',text:'Фото покрывает '+qa.coverage+'% баннера. Проверьте переходы или добавьте мастер нужной ориентации.'});
+    if(band&&qa.coverage<45&&!o.edge)issues.push({level:'warning',code:'padding',text:'Большая часть полосы заполнена фоном. Проверьте края изображения.'});
+  }
 }
 
 function canProtect(o:Options){
@@ -868,7 +1005,7 @@ function platformChecks(frame:FrameNode,w:number,h:number,ids:string[]|undefined
     const bad=descendants(frame).some(n=>n.type==='TEXT'&&(()=>{const b=n.absoluteBoundingBox;return !!b&&(b.y<f.y+h*rules.safeTop-.5||b.y+b.height>f.y+h*(1-rules.safeBottom)+.5);})());
     if(bad)warnings.add(label+': текст заходит в служебную зону '+names(p=>p.safeTop||p.safeBottom)+' (верхние '+Math.round(rules.safeTop*100)+'%'+(rules.safeBottom?', нижние '+Math.round(rules.safeBottom*100)+'%':'')+').');}
 }
-// Banner Generator 2.1. Slots are in destination coordinates. No source
+// Banner Generator 2.2. Slots are in destination coordinates. No source
 // position is inherited. masterMetrics keeps the typographic relationships.
 function compositions(w:number,h:number,a:Assets,o:Options){
   const r=w/h, B=(x:number,y:number,u:number,v:number):Box=>({x:x*w,y:y*h,w:u*w,h:v*h});
@@ -1383,11 +1520,11 @@ function validAlternates(raw:unknown):AltMaster[]{
   if(!Array.isArray(raw)||raw.length>3)throw new Error('Дополнительных мастеров может быть не больше трёх.');
   const seen=new Set<string>(),out:AltMaster[]=[];
   for(const a of raw){if(!record(a)||typeof a.id!=='string'||!/^[\w:;-]{3,60}$/.test(a.id))throw new Error('Неверный дополнительный мастер.');if(seen.has(a.id))continue;seen.add(a.id);
-    out.push({id:a.id,subject:validSubject(a.subject),luma:validLuma(a.luma),busy:validLuma(a.busy),tint:hexOrUndef(a.tint),shade:hexOrUndef(a.shade),edge:hexOrUndef(a.edge)||null,aiScene:validAiScene(a.aiScene)});}
+    out.push({id:a.id,rims:adColors(a.rims),core:validSubject(a.core),subject:validSubject(a.subject),luma:validLuma(a.luma),busy:validLuma(a.busy),tint:hexOrUndef(a.tint),shade:hexOrUndef(a.shade),edge:hexOrUndef(a.edge)||null,aiScene:validAiScene(a.aiScene)});}
   return out;
 }
 function normalizeOptions(input:Options):Options{
-  const options:Options={framing:sfClean(input.framing),protect:input.protect!==false,autoInk:input.autoInk!==false,checkRender:input.checkRender!==false,enforceMinFont:input.enforceMinFont!==false,variantOverrides:validateOverrides(input.variantOverrides),preserveMaster:input.preserveMaster===true,visualMode:['background','block'].includes(input.visualMode||'')?input.visualMode:'auto',background:input.background,fit:input.fit==='contain'?'contain':'cover',focusX:clamp(Number(input.focusX)||0,0,100),focusY:clamp(Number(input.focusY)||0,0,100),zoom:clamp(Number(input.zoom)||100,100,500),minFont:clamp(Number(input.minFont)||12,6,48),headlineScale:1,visualSide:['left','auto'].includes(input.visualSide)?input.visualSide:'right',fade:!!input.fade,trimLogo:!!input.trimLogo,outlineMissing:!!input.outlineMissing,aiPlan:String(input.aiPlan||''),subject:validSubject(input.subject),luma:validLuma(input.luma),scrim:input.scrim!==false,tint:hexOrUndef(input.tint),shade:hexOrUndef(input.shade),edge:hexOrUndef(input.edge)||null,extend:input.extend!==false,alternates:validAlternates(input.alternates),platforms:Array.isArray(input.platforms)?PLATFORMS.map(p=>p.id).filter(id=>input.platforms!.includes(id)):[],campaign:cleanCampaign(input.campaign),placement:['fixed','master'].includes(input.placement||'')?input.placement:'auto',textPos:['top','bottom','left','right'].includes(input.textPos||'')?input.textPos:'auto',busy:validLuma(input.busy),fillColor:input.fillColor==='custom'?'custom':'edge',imageFit:FITS.includes(input.imageFit||'')?input.imageFit:input.imageFit===undefined&&input.extend===false?'fill':'auto',useAi:!!input.useAi,aiScene:validAiScene(input.aiScene),subjectManual:!!input.subjectManual&&!!validSubject(input.subject)};rgb(options.background);return options;
+  const options:Options={rims:adColors(input.rims),framing:sfClean(input.framing),protect:input.protect!==false,autoInk:input.autoInk!==false,checkRender:input.checkRender!==false,enforceMinFont:input.enforceMinFont!==false,variantOverrides:validateOverrides(input.variantOverrides),preserveMaster:input.preserveMaster===true,visualMode:['background','block'].includes(input.visualMode||'')?input.visualMode:'auto',background:input.background,fit:input.fit==='contain'?'contain':'cover',focusX:clamp(Number(input.focusX)||0,0,100),focusY:clamp(Number(input.focusY)||0,0,100),zoom:clamp(Number(input.zoom)||100,100,500),minFont:clamp(Number(input.minFont)||12,6,48),headlineScale:1,visualSide:['left','auto'].includes(input.visualSide)?input.visualSide:'right',fade:!!input.fade,trimLogo:!!input.trimLogo,outlineMissing:!!input.outlineMissing,aiPlan:String(input.aiPlan||''),subject:validSubject(input.subject),luma:validLuma(input.luma),scrim:input.scrim!==false,tint:hexOrUndef(input.tint),shade:hexOrUndef(input.shade),edge:hexOrUndef(input.edge)||null,extend:input.extend!==false,alternates:validAlternates(input.alternates),platforms:Array.isArray(input.platforms)?PLATFORMS.map(p=>p.id).filter(id=>input.platforms!.includes(id)):[],campaign:cleanCampaign(input.campaign),placement:['fixed','master'].includes(input.placement||'')?input.placement:'auto',textPos:['top','bottom','left','right'].includes(input.textPos||'')?input.textPos:'auto',busy:validLuma(input.busy),fillColor:input.fillColor==='custom'?'custom':'edge',imageFit:FITS.includes(input.imageFit||'')?input.imageFit:input.imageFit===undefined&&input.extend===false?'fill':'auto',useAi:!!input.useAi,aiScene:validAiScene(input.aiScene),subjectManual:!!input.subjectManual&&!!validSubject(input.subject)};rgb(options.background);return options;
 }
 // One prepared source per master: roles, prepared assets, metrics and the exact-copy template.
 type Source={reserve?:boolean;soft?:Soft|null;logoOverText?:boolean;master:MasterNode;roles:Record<Role,string>;options:Options;sources:Assets;assets:Assets;metrics:Metrics|null;template:DesignNode|null;ready:boolean;primary:boolean};
@@ -1408,7 +1545,7 @@ async function alternateSources(primary:MasterNode,options:Options,warnings:Set<
     // Per-format settings still apply; their focus point refers to the primary picture, so it is left out here.
     const overrides:Record<string,Overrides>={};for(const [k,v] of Object.entries(options.variantOverrides||{})){const rest={...v};delete rest.focusX;delete rest.focusY;overrides[k]=rest;}
     let bg=options.background;try{bg=analyze(m).background;}catch(_e){}
-    const own:Options={...options,framing:{...sfClean(options.framing),core:saved?.framing?.core||null},subjectManual:!!saved?.subjectManual,background:bg,alternates:[],variantOverrides:overrides,aiScene:a.aiScene||null,subject:a.subject||saved?.subject||null,luma:a.luma||null,busy:a.busy||null,tint:a.tint,shade:a.shade,edge:a.edge||null,visualMode:saved?.visualMode||options.visualMode};
+    const own:Options={...options,framing:{...sfClean(options.framing),core:saved?.subjectManual?saved?.framing?.core||null:a.core||null},subjectManual:!!saved?.subjectManual,background:bg,alternates:[],variantOverrides:overrides,aiScene:a.aiScene||null,subject:a.subject||saved?.subject||null,luma:a.luma||null,busy:a.busy||null,rims:a.rims,tint:a.tint,shade:a.shade,edge:a.edge||null,visualMode:saved?.visualMode||options.visualMode};
     out.push({master:m,roles:await rolesFor(m),options:own,sources:{},assets:{},metrics:null,template:null,ready:false,primary:false});
   }
   return out;
@@ -1473,7 +1610,7 @@ type QaRole=Exclude<Role,'visual'>;
 const QA_ROLES:QaRole[]=['headline','date','body','cta','mark','logo'];
 type QaInk={node:DesignNode;paints:DesignNode[];role:QaRole;box:Box;ink:number[];target:number;size:number};
 type QaSample={q:number;n:number;light:number;dark:number;below:number};
-type QaReport={tried?:number;available?:number;rank?:number;layout?:string;source?:string;mode:string;visible?:number;overlap?:number;adjustments:string[];readings:{role:string;px:number;ratio:number;target:number;low:number}[]};
+type QaReport={coverage?:number;tried?:number;available?:number;rank?:number;layout?:string;source?:string;mode:string;visible?:number;overlap?:number;adjustments:string[];readings:{role:string;px:number;ratio:number;target:number;low:number}[]};
 type Mapper=(u:number,v:number)=>{x:number;y:number};
 function qaNodes(frame:FrameNode,exact:boolean){
   const out:Assets={};
@@ -1653,7 +1790,7 @@ async function validatePixels(frame:FrameNode,nodes:Assets,opts:Options,exact:bo
   const white=copy.every(i=>Math.min(...items[i].ink)>208),black=copy.every(i=>Math.max(...items[i].ink)<82);
   // Respect exact copies, brand colours, mixed paints, logos, buttons and locked instances.
   if(!exact&&improve&&!cancelled&&copy.length&&editable&&(white||black)&&
-     !issues.some(e=>e.code==='ink')&&!copy.some(i=>items[i].node.locked||items[i].node.type==='INSTANCE')){
+     !issues.some(e=>e.code==='ink'&&!e.text.startsWith(ROLE_NAMES.mark+' —'))&&!copy.some(i=>items[i].node.locked||items[i].node.type==='INSTANCE')){
     const next=white?'dark':'light';
     const invert=opts.autoInk&&copy.every(i=>m![i].n&&m![i][next]>=items[i].target+.15);
     const changed:{n:DesignNode;fills:readonly Paint[]}[]=[];
@@ -1750,7 +1887,7 @@ async function generate(master:MasterNode,roles:Record<Role,string>,rawSizes:unk
     if(isCancelled())throw new Error('Создание отменено.');
     if(plan.every(p=>badSource.has(p.src)))throw new Error(badSource.get(plan[0].src)||'Не удалось подготовить мастер.');
     if(options.useAi)for(const src of list)if(!src.options.aiScene&&plan.some(p=>p.src===src&&!p.exact))warnings.add('AI-кадрирование: для мастера «'+src.master.name+'» нет ответа AI — использован локальный анализ.');
-    output=figma.createFrame();figma.currentPage.appendChild(output);output.name='Banner Generator 2.1 · '+master.name;output.fills=[];output.clipsContent=false;
+    output=figma.createFrame();figma.currentPage.appendChild(output);output.name='Banner Generator 2.2 · '+master.name;output.fills=[];output.clipsContent=false;
     const board=sizeGrid(sizes,widthLimit),mb=master.absoluteBoundingBox!;
     output.y=mb.y;output.x=gridStartX(mb.x+mb.width+160,mb.y,board.width,board.height,output,stage);
     if(previewOnly){previewTemp.add(output);output.x=-100000;output.y=-100000;output.name='Smart Framing · предпросмотр';}
@@ -1761,7 +1898,7 @@ async function generate(master:MasterNode,roles:Record<Role,string>,rawSizes:unk
       // Each variant keeps the per-format settings; the background analysis belongs to the master it is built from.
       // AI framing (when on) replaces the detected object box: the whole subject or only its core, by the format's proportions.
       const ai=vo.focusOverride?null:aiFraming(src.options,w,h);
-      const opts:Options={...vo,subjectGuessed:src.options.subjectGuessed,isBackground:src.options.isBackground,subject:vo.focusOverride?vo.subject:ai?ai.subject:src.options.subject,aiAnchor:ai?.anchor,luma:src.options.luma,busy:src.options.busy,tint:src.options.tint,shade:src.options.shade,edge:src.options.edge};
+      const opts:Options={...vo,subjectGuessed:src.options.subjectGuessed,isBackground:src.options.isBackground,subject:vo.focusOverride?vo.subject:ai?ai.subject:src.options.subject,aiAnchor:ai?.anchor,luma:src.options.luma,busy:src.options.busy,rims:src.options.rims,tint:src.options.tint,shade:src.options.shade,edge:src.options.edge};
       if(sfActive(opts)){
         opts.context=src.options.subject;
         opts.subject=opts.framing?.core||(!opts.subjectManual&&opts.useAi&&opts.aiScene?.core)||opts.subject;
@@ -1829,7 +1966,7 @@ async function generate(master:MasterNode,roles:Record<Role,string>,rawSizes:unk
       v.x=x;v.y=y;maxX=Math.max(maxX,x+w);maxY=Math.max(maxY,y+h);completed++;await progress(completed,sizes.length);
     }
     if(!completed){previewTemp.delete(output);output.remove();output=null;throw new Error('Создание отменено.');}
-    output.resize(maxX,maxY);output.name='Banner Generator 2.1 · '+master.name+' · '+completed+' форматов';
+    output.resize(maxX,maxY);output.name='Banner Generator 2.2 · '+master.name+' · '+completed+' форматов';
     const labels=results.map(r=>r.w+'×'+r.h),perFormat=new Set([...warnings].filter(t=>labels.some(l=>t.startsWith(l))));
     return {output,completed,warnings:[...warnings],general:[...warnings].filter(t=>!perFormat.has(t)),results,cancelled:completed<sizes.length};
   }catch(e){if(output&&!output.removed)output.remove();throw e;}finally{previewTemp.delete(stage);if(output&&output.removed)previewTemp.delete(output);stage.remove();}
@@ -1967,7 +2104,7 @@ async function capture(useSelected=false,expectedId=''){
             for(const k of ROLE_KEYS)if(!d.settings.roles[k])d.settings.roles[k]=detected.roles[k];
             d.settings.options.preserveMaster=false;
           }
-          await showMaster(linked,d.settings,batch?n.id:'',seq,child,(batch||trial)?'Мастер из набора 2.1':'Мастер из прежнего набора');
+          await showMaster(linked,d.settings,batch?n.id:'',seq,child,(batch||trial)?'Мастер из набора 2.2':'Мастер из прежнего набора');
           if(seq===captureGeneration&&trial)restoreReport(n);return;
         }
       }
@@ -2021,7 +2158,7 @@ function validAiConfig(raw:unknown){
   const endpoint=text(raw.endpoint,300);if(endpoint&&!/^(https:\/\/|http:\/\/localhost[:/])/i.test(endpoint))throw new Error('Адрес AI должен начинаться с https:// (или http://localhost).');
   return {enabled:!!raw.enabled,provider:AI_PROVIDERS.includes(String(raw.provider))?String(raw.provider):'anthropic',model:text(raw.model,100),endpoint,key:text(raw.key,400)};
 }
-async function aiConfig(){try{return validAiConfig(await figma.clientStorage.getAsync('aiConfigGenerator21'));}catch(_e){return null;}}
+async function aiConfig(){try{return validAiConfig(await figma.clientStorage.getAsync('aiConfigGenerator22'));}catch(_e){return null;}}
 // Export: the banners of a created set (or trial), in descending area order. PNG at 1× is the lossless source; the panel
 // converts to the platform's format and fits the weight limit.
 async function exportTarget(id?:string):Promise<FrameNode>{
@@ -2070,7 +2207,7 @@ figma.ui.onmessage=async (message:UiMessage)=>{
       await capture();return;
     }
     if(message.type==='capture'){await capture(!!message.useSelected,message.id);return;}
-    if(message.type==='ai-config-save'){await figma.clientStorage.setAsync('aiConfigGenerator21',validAiConfig(message.config));send({type:'ai-config-saved'});return;}
+    if(message.type==='ai-config-save'){await figma.clientStorage.setAsync('aiConfigGenerator22',validAiConfig(message.config));send({type:'ai-config-saved'});return;}
     // The banners of the set that export would take: lets the panel offer single sizes. Read-only, so it also answers while busy.
     if(message.type==='export-list'){
       if(message.fromSelection){
@@ -2190,7 +2327,7 @@ figma.ui.onmessage=async (message:UiMessage)=>{
     if((target||message.type==='trial')&&(cancelled||result.cancelled)){output.remove();send({type:'status',text:'Обновление отменено. Прежний набор сохранён без изменений.'});return;}
     const isTrial=message.type==='trial',dataKey=isTrial?'trial':'batch';
     if(alt)output.name='Вариант · '+m.name+' · '+work.sizes[0].join('×');
-    if(isTrial)output.name='Проба 2.1 · '+m.name+' · '+work.sizes[0].join('×');
+    if(isTrial)output.name='Проба 2.2 · '+m.name+' · '+work.sizes[0].join('×');
     try{if(target){const backup=commitUpdate(target,output,m,isTrial?settings:actual,dataKey);backupId=isTrial?'':backup.id;output=target;}else registerBatch(output,m,isTrial?settings:actual,dataKey);}catch(e){if(!result.output.removed)result.output.remove();throw e;}
     if(!alt)try{saveSettings(m,settings);}catch(e){result.warnings.push('Не удалось сохранить настройки мастера: '+messageText(e));}
     figma.currentPage.selection=[output];send(selectionInfo());figma.viewport.scrollAndZoomIntoView([output]);if(!isTrial)send({type:'batches',items:listBatches(m.id),selectedId:output.id});
