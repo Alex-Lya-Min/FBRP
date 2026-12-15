@@ -1,4 +1,4 @@
-// Banner Generator 2.0 Alpha — local layout engine. Optional AI framing: one small request per master with the user's own key,
+// Banner Generator 2.1 Smart Framing — local layout engine. Optional AI framing: one small request per master with the user's own key,
 // the answer is the scene geometry only; every format is still computed locally.
 // Author: Алексей Лямин (Alex Lyamin) · https://alexlyamin.framer.website/ru-home
 type Role = 'mark'|'logo'|'headline'|'date'|'body'|'cta'|'visual';
@@ -15,7 +15,7 @@ type Layout = {kind:string;variant?:string;logo:Box;text:Box;align:Align;ctaInSt
 type Rect01 = {x:number;y:number;w:number;h:number};
 // Typographic proportions measured on the master: sizes relative to the headline and gaps in headline units.
 type Metrics = {head:number;date:number;body:number;cta:number;logoH:number;gapDate:number;gapBody:number;gapCta:number;mw:number;mh:number;headEm:number;stack?:{role:Role;gap:number}[];textBox:Rect01|null;visualBox:Rect01|null;textLum:number|null};
-type Options = {choice?:number;uncertain?:boolean;protect?:boolean;autoInk?:boolean;checkRender?:boolean;enforceMinFont?:boolean;variantOverrides?:Record<string,Overrides>;preserveMaster?:boolean;visualMode?:string;isBackground?:boolean;background:string;fit:string;focusX:number;focusY:number;zoom:number;minFont:number;headlineScale:number;visualSide:string;fade:boolean;trimLogo:boolean;outlineMissing:boolean;aiPlan?:string;subject?:Rect01|null;luma?:number[]|null;focusOverride?:boolean;scrim?:boolean;shade?:string;tint?:string;edge?:string|null;extend?:boolean;alternates?:AltMaster[];platforms?:string[];campaign?:string;placement?:string;textPos?:string;busy?:number[]|null;subjectGuessed?:boolean;useAi?:boolean;aiScene?:AiScene|null;aiAnchor?:string;subjectManual?:boolean;imageFit?:string;fillColor?:string};
+type Options = {framing?:Framing;context?:Rect01|null;choice?:number;uncertain?:boolean;protect?:boolean;autoInk?:boolean;checkRender?:boolean;enforceMinFont?:boolean;variantOverrides?:Record<string,Overrides>;preserveMaster?:boolean;visualMode?:string;isBackground?:boolean;background:string;fit:string;focusX:number;focusY:number;zoom:number;minFont:number;headlineScale:number;visualSide:string;fade:boolean;trimLogo:boolean;outlineMissing:boolean;aiPlan?:string;subject?:Rect01|null;luma?:number[]|null;focusOverride?:boolean;scrim?:boolean;shade?:string;tint?:string;edge?:string|null;extend?:boolean;alternates?:AltMaster[];platforms?:string[];campaign?:string;placement?:string;textPos?:string;busy?:number[]|null;subjectGuessed?:boolean;useAi?:boolean;aiScene?:AiScene|null;aiAnchor?:string;subjectManual?:boolean;imageFit?:string;fillColor?:string};
 // AI framing of a picture: what must stay visible (subject), what is enough when space is tight (core),
 // how to align a tall object, and for each class of proportions whether the whole subject or only its core is kept.
 // hash ties the answer to the analysed picture, so a cached answer is reused and never applied to another image.
@@ -62,7 +62,7 @@ function platformRules(ids:string[]|undefined,w:number,h:number){
 }
 const ROLE_KEYS: Role[] = ['logo','headline','date','body','cta','mark','visual'];
 const ROLE_NAMES = {mark:'Маркировка',logo:'Логотип',headline:'Заголовок',date:'Дата / надпись',body:'Дополнительный текст',cta:'Кнопка',visual:'Изображение'};
-const DATA_NS='BannerGenerator20',PREVIOUS_NS='BannerAdaptLocalV1',BUILD='2.0.0-alpha.1';
+const DATA_NS='BannerGenerator21',PREVIOUS_NS='BannerAdaptLocalV1',BUILD='2.1.0-alpha.1';
 const AUTHOR_URL='https://alexlyamin.framer.website/ru-home';
 let masterId = '', busy = false, cancelled = false;
 const cloneData = <T>(value:T):T => JSON.parse(JSON.stringify(value));
@@ -542,6 +542,105 @@ function rawVisualGeometry(aw:number,ah:number,box:Box,target:Box,options:Option
   return {scale:scale*p.z,x:p.x,y:p.y,w:aw*scale*p.z,h:ah*scale*p.z};
 }
 // The same resolver drives both the candidate score and the node drawn in Figma.
+// Smart Framing. All object rectangles are normalized to the source scene.
+// For strips the reference axis is height. For the other families it is width.
+type FramingProfile={size:number;x:number;y:number};
+type Framing={enabled:boolean;core:Rect01|null;profiles:FramingProfile[]};
+const SF_BASE=[80,39,47,63,70,86];
+function sfFamily(w:number,h:number){
+  const r=w/h;return r>=3.4?0:r>=1.38?1:r>=.87?2:r>=.645?3:r>=.4?4:5;
+}
+function sfClean(value:unknown):Framing{
+  const a=record(value)?value:{},p=Array.isArray(a.profiles)?a.profiles:[];
+  const profiles=SF_BASE.map((fallback,i)=>{
+    const v=record(p[i])?p[i]:{};
+    const read=(x:unknown,d:number,lo:number,hi:number)=>typeof x==='number'&&Number.isFinite(x)?clamp(Math.round(x),lo,hi):d;
+    return {size:read(v.size,fallback,15,96),x:read(v.x,0,-36,36),y:read(v.y,0,-36,36)};
+  });
+  return {enabled:a.enabled!==false,core:validSubject(a.core),profiles};
+}
+function sfActive(o:Options){
+  return !!(o.framing?.enabled&&o.subject&&!o.preserveMaster&&canProtect(o)&&o.fit!=='contain');
+}
+function sfAim(o:Options,w:number,h:number){
+  const i=sfFamily(w,h),p=o.framing!.profiles[i];
+  return {p,band:i===0,dim:i===0?h:w};
+}
+function sfPlace(frame:FrameNode,b:Layout,w:number,h:number,o:Options):Mapper|null{
+  const crop=frame.children.find(n=>n.name==='Изображение · кадрирование');
+  if(!crop||crop.type!=='FRAME'||!sfActive(o)||!crop.children.length)return null;
+  const n=crop.children[0] as DesignNode,s=o.subject!,a=o.context||s;
+  const W=crop.width,H=crop.height,ax=crop.x,ay=crop.y;
+  const {p,band,dim}=sfAim(o,w,h);
+  const aw=n.width,ah=n.height,sw=aw*s.w,sh=ah*s.h;
+  if(sw<=0||sh<=0)return null;
+  const rules=platformRules(o.platforms,w,h),inset=Math.min(w,h)*.034;
+  const x0=inset,x1=W-inset,y0=Math.max(inset,h*rules.safeTop-ay+inset),
+        y1=Math.min(H-inset,h*(1-rules.safeBottom)-ay-inset);
+  if(x1<=x0||y1<=y0)return null;
+  const goal=p.size*.01*dim/(band?sh:sw),cap=Math.min(goal,(x1-x0)/sw,(y1-y0)/sh);
+  const free:Box[]=[];
+  for(const k of QA_ROLES){
+    const c=frame.children.find(t=>t.name===ROLE_NAMES[k]),r=c&&relBox(c,frame);
+    if(!r)continue;
+    const g=Math.min(w,h)*.018;
+    free.push({x:r.x-ax-g,y:r.y-ay-g,w:r.w+g*2,h:r.h+g*2});
+  }
+  const tx=b.visual.x-ax+b.visual.w*.5,ty=b.visual.y-ay+b.visual.h*.5;
+  const baseX=tx+p.x*w/100,baseY=ty+p.y*h/100;
+  const bounds={x:0,y:0,w:W,h:H};
+  let best=Infinity,win={x:0,y:0,k:cap};
+  // Try the requested size first. Use free edges of actual laid-out labels as
+  // anchors so a short headline can give room back to the picture.
+  for(const f of [1,.93,.84,.73,.60,.46,.32]){
+    const k=cap*f,iw=aw*k,ih=ah*k,bw=sw*k,bh=sh*k;
+    const offsetX=iw*(s.x+s.w/2),offsetY=ih*(s.y+s.h/2);
+    const xa=x0+bw/2,xb=x1-bw/2,ya=y0+bh/2,yb=y1-bh/2;
+    const xs=[baseX,offsetX,W-iw+offsetX,W/2,xa,xb],ys=[baseY,offsetY,H-ih+offsetY,H/2,ya,yb];
+    for(const z of free){xs.push(z.x-bw/2,z.x+z.w+bw/2);ys.push(z.y-bh/2,z.y+z.h+bh/2);}
+    const uniq=(v:number[],lo:number,hi:number)=>[...new Set(v.map(t=>clamp(t,lo,hi)))];
+    const xx=uniq(xs,xa,xb),yy=uniq(ys,ya,yb);
+    for(const cx of xx)for(const cy of yy){
+      const x=cx-offsetX,y=cy-offsetY;
+      const obj={x:cx-bw/2,y:cy-bh/2,w:bw,h:bh};
+      const near={x:x+iw*a.x,y:y+ih*a.y,w:iw*a.w,h:ih*a.h};
+      const dx=(cx-baseX)/W,dy=(cy-baseY)/H;
+      const pad=1-overlap(bounds,{x,y,w:iw,h:ih})/(W*H);
+      const lost=1-overlap(bounds,near)/Math.max(.0001,area(near));
+      const seam=(x>.5&&s.x<.065?1:0)+(x+iw<W-.5&&s.x+s.w>.935?1:0)
+        +(y>.5&&s.y<.065?1:0)+(y+ih<H-.5&&s.y+s.h>.935?1:0);
+      let cost=(1-k/goal)*5+dx*dx*(p.x?58:15)+dy*dy*(p.y?58:15)+pad*(band?.65:2.4)+lost*.85+seam*.85;
+      if(cost>=best)continue;
+      for(const z of free){
+        const cov=overlap(z,obj)/Math.max(.001,Math.min(area(obj),area(z)));
+        if(cov>.0001)cost+=7+cov*25;
+        if(cost>=best)break;
+      }
+      if(cost<best){best=cost;win={x,y,k};}
+    }
+    if((1-cap*f/goal)*5>best)break;
+  }
+  for(const c of crop.children.slice(1))c.remove();
+  rescaleSafe(n,win.k);n.x=win.x;n.y=win.y;
+  const color=rgb(edgeHex(o));
+  crop.fills=[{type:'SOLID',color}];
+  edgeFades(crop,n.x,n.y,n.width,n.height,color,s);
+  crop.setSharedPluginData(DATA_NS,'sfCost',String(best));
+  crop.setSharedPluginData(DATA_NS,'autoFit','');
+  return (u,v)=>({x:ax+n.x+u*n.width,y:ay+n.y+v*n.height});
+}
+function sfReview(frame:FrameNode,o:Options,map:Mapper|null,qa:QaReport,issues:Issue[]){
+  const crop=frame.children.find(n=>n.name==='Изображение · кадрирование');
+  if(!crop||!map||!o.subject||!crop.getSharedPluginData(DATA_NS,'sfCost'))return;
+  const box=qaBox(o.subject,map),{p,band,dim}=sfAim(o,frame.width,frame.height);
+  const actual=Math.round(100*(band?box.h:box.w)/dim);
+  qa.adjustments.push('Smart Framing · '+(band?'высота ':'ширина ')+actual+'% из '+p.size+'%');
+  if(actual<p.size*.72)issues.push({level:'warning',code:'subject-small',text:'Крупность ограничена свободным местом. Уточните рамку или поменяйте схему.'});
+  const image=qaBox({x:0,y:0,w:1,h:1},map);
+  const ratio=overlap(image,{x:0,y:0,w:frame.width,h:frame.height})/(frame.width*frame.height);
+  if(!band&&o.isBackground&&ratio<.58)issues.push({level:'warning',code:'padding',text:'Фото покрывает только '+Math.round(ratio*100)+'% баннера. Проверьте фон.'});
+}
+
 function canProtect(o:Options){
   return o.protect!==false&&o.zoom===100&&!o.focusOverride&&!o.subjectGuessed&&
     (o.imageFit==='auto'||o.imageFit==='extend'||!o.imageFit)&&o.extend!==false;
@@ -629,11 +728,15 @@ function fitStrip(b:Layout,assets:Assets,o:Options,w:number,h:number):Layout{
   return {...b,text:txt,visual:visualFirst?n1:n2,cta:{x:b.cta.x-d,y:(h-vh)/2,w:goal,h:vh}};
 }
 
-function visualInto(asset:DesignNode,parent:FrameNode,box:Box,target:Box,options:Options,color:RGB){
+function visualInto(asset:DesignNode,parent:FrameNode,box:Box,target:Box,options:Options,color:RGB,defer=false){
   const frame=figma.createFrame();parent.appendChild(frame);frame.name='Изображение · кадрирование';frame.resize(box.w,box.h);frame.x=box.x;frame.y=box.y;frame.clipsContent=true;frame.fills=[];
   const n=asset.clone();frame.appendChild(n);resetPosition(n);
   // A picture whose edges are one flat colour (object shot on a plain backdrop) can be smaller than its frame:
   // the rest is filled with that colour, so the whole object fits narrow formats instead of being cut.
+  if(defer){
+    n.x=0;n.y=0;
+    return {frame,map:(u:number,v:number)=>({x:box.x+u*n.width,y:box.y+v*n.height})};
+  }
   const g=visualGeometry(n.width,n.height,box,target,options);
   const edge=g.pad?rgb(edgeHex(options)):null;
   if(g.autoFit)frame.setSharedPluginData(DATA_NS,'autoFit','1');
@@ -765,7 +868,7 @@ function platformChecks(frame:FrameNode,w:number,h:number,ids:string[]|undefined
     const bad=descendants(frame).some(n=>n.type==='TEXT'&&(()=>{const b=n.absoluteBoundingBox;return !!b&&(b.y<f.y+h*rules.safeTop-.5||b.y+b.height>f.y+h*(1-rules.safeBottom)+.5);})());
     if(bad)warnings.add(label+': текст заходит в служебную зону '+names(p=>p.safeTop||p.safeBottom)+' (верхние '+Math.round(rules.safeTop*100)+'%'+(rules.safeBottom?', нижние '+Math.round(rules.safeBottom*100)+'%':'')+').');}
 }
-// Banner Generator 2.0. Slots are in destination coordinates. No source
+// Banner Generator 2.1. Slots are in destination coordinates. No source
 // position is inherited. masterMetrics keeps the typographic relationships.
 function compositions(w:number,h:number,a:Assets,o:Options){
   const r=w/h, B=(x:number,y:number,u:number,v:number):Box=>({x:x*w,y:y*h,w:u*w,h:v*h});
@@ -896,7 +999,11 @@ function composeTarget(src:Source,parent:FrameNode,w:number,h:number,o:Options,m
       const obj=g.map&&o.subject?qaBox(o.subject,g.map):null;
       const scaleBonus=obj?Math.min(.4,area(obj)/(w*h))*3.6:0;
       const reverseGap=obj&&title?Math.max(0,(obj.y-title.y-title.h)/h-.19):0;
-      const cost=4*whitespace+4*reverseGap-scaleBonus+scoreLayout(c,i*.35,a.visual,o,m,w,h).score+.52*(issues.length-bad)+gap*4
+      const crop=f.children.find(n=>n.name==='Изображение · кадрирование');
+      const fitCost=crop&&crop.getSharedPluginData(DATA_NS,'sfCost');
+      const baseline=scoreLayout(c,i*.35,a.visual,o,m,w,h);
+      const placement=fitCost?Number(fitCost)*1.6+.26*baseline.prior+.07*i:baseline.score;
+      const cost=4*whitespace+4*reverseGap-scaleBonus+placement+.52*(issues.length-bad)+gap*4
         -.85*Math.min(1,hs/Math.max(1,c.font))+(q.overlap||0)*.05-(pref===c?3:0);
       picks.push({frame:f,map:g.map,cost,bad,notes,index:i});
     }catch(e){err=messageText(e);for(const n of parent.children.slice(counter))n.remove();}
@@ -920,11 +1027,16 @@ function createVariant(assets:Assets,parent:FrameNode,w:number,h:number,options:
   const b=chosen||chooseLayout(cands,assets.visual,options,m,w,h), frame=figma.createFrame();parent.appendChild(frame);frame.name=w+'×'+h+' · '+b.kind+(b.variant?' · '+b.variant:'');frame.resize(w,h);frame.clipsContent=true;const color=extendOn(options)&&assets.visual?rgb(edgeHex(options)):rgb(options.background);frame.fills=[{type:'SOLID',color}];frame.exportSettings=[{format:'PNG',suffix:'',constraint:{type:'SCALE',value:1}}];
   const label=w+'×'+h;let map:((u:number,v:number)=>{x:number;y:number})|null=null;
   if(assets.backdrop){const n=assets.backdrop.clone();frame.appendChild(n);n.name=BACKDROP;rescaleSafe(n,Math.max(w/n.width,h/n.height));n.x=(w-n.width)/2;n.y=(h-n.height)/2;n.locked=true;}
-  if(assets.visual){const v=visualInto(assets.visual,frame,options.isBackground?{x:0,y:0,w,h}:b.visual,b.visual,options.isBackground?{...options,fit:'cover'}:options,color);if(options.isBackground)map=v.map;}
+  if(assets.visual){const v=visualInto(assets.visual,frame,options.isBackground?{x:0,y:0,w,h}:b.visual,b.visual,options.isBackground?{...options,fit:'cover'}:options,color,sfActive(options));if(options.isBackground)map=v.map;}
   if(geometry)geometry.map=map;
   const hs=textStack(assets,frame,b,m,options,warnings,label,w,h);
   if(assets.logo){const cap=m.logoH&&hs?hs*m.logoH/assets.logo.height:Infinity;contain(assets.logo,frame,b.logo,'left',cap);}
   if(assets.cta&&!b.ctaInStack)buttonInto(assets.cta,frame,b.cta,(hs||b.font)*(m.cta/m.head),m,options);
+  if(assets.visual&&sfActive(options)){
+    const adjusted=sfPlace(frame,b,w,h,options);
+    if(!adjusted)throw Error('Для защищённой области нет места в кадре.');
+    map=adjusted;if(geometry)geometry.map=adjusted;
+  }
   if(assets.mark)placeMark(assets.mark,frame,w,h,options,map);
   for(const t of descendants(frame).filter(n=>n.type==='TEXT')){const a=t.absoluteBoundingBox,f=frame.absoluteBoundingBox;if(a&&f&&(a.x<f.x-.5||a.y<f.y-.5||a.x+a.width>f.x+w+.5||a.y+a.height>f.y+h+.5))warnings.add(label+': текст выходит за границу, проверьте макет.');}
   frame.setSharedPluginData(DATA_NS,'size',w+'x'+h);
@@ -1275,7 +1387,7 @@ function validAlternates(raw:unknown):AltMaster[]{
   return out;
 }
 function normalizeOptions(input:Options):Options{
-  const options:Options={protect:input.protect!==false,autoInk:input.autoInk!==false,checkRender:input.checkRender!==false,enforceMinFont:input.enforceMinFont!==false,variantOverrides:validateOverrides(input.variantOverrides),preserveMaster:input.preserveMaster===true,visualMode:['background','block'].includes(input.visualMode||'')?input.visualMode:'auto',background:input.background,fit:input.fit==='contain'?'contain':'cover',focusX:clamp(Number(input.focusX)||0,0,100),focusY:clamp(Number(input.focusY)||0,0,100),zoom:clamp(Number(input.zoom)||100,100,500),minFont:clamp(Number(input.minFont)||12,6,48),headlineScale:1,visualSide:['left','auto'].includes(input.visualSide)?input.visualSide:'right',fade:!!input.fade,trimLogo:!!input.trimLogo,outlineMissing:!!input.outlineMissing,aiPlan:String(input.aiPlan||''),subject:validSubject(input.subject),luma:validLuma(input.luma),scrim:input.scrim!==false,tint:hexOrUndef(input.tint),shade:hexOrUndef(input.shade),edge:hexOrUndef(input.edge)||null,extend:input.extend!==false,alternates:validAlternates(input.alternates),platforms:Array.isArray(input.platforms)?PLATFORMS.map(p=>p.id).filter(id=>input.platforms!.includes(id)):[],campaign:cleanCampaign(input.campaign),placement:['fixed','master'].includes(input.placement||'')?input.placement:'auto',textPos:['top','bottom','left','right'].includes(input.textPos||'')?input.textPos:'auto',busy:validLuma(input.busy),fillColor:input.fillColor==='custom'?'custom':'edge',imageFit:FITS.includes(input.imageFit||'')?input.imageFit:input.imageFit===undefined&&input.extend===false?'fill':'auto',useAi:!!input.useAi,aiScene:validAiScene(input.aiScene),subjectManual:!!input.subjectManual&&!!validSubject(input.subject)};rgb(options.background);return options;
+  const options:Options={framing:sfClean(input.framing),protect:input.protect!==false,autoInk:input.autoInk!==false,checkRender:input.checkRender!==false,enforceMinFont:input.enforceMinFont!==false,variantOverrides:validateOverrides(input.variantOverrides),preserveMaster:input.preserveMaster===true,visualMode:['background','block'].includes(input.visualMode||'')?input.visualMode:'auto',background:input.background,fit:input.fit==='contain'?'contain':'cover',focusX:clamp(Number(input.focusX)||0,0,100),focusY:clamp(Number(input.focusY)||0,0,100),zoom:clamp(Number(input.zoom)||100,100,500),minFont:clamp(Number(input.minFont)||12,6,48),headlineScale:1,visualSide:['left','auto'].includes(input.visualSide)?input.visualSide:'right',fade:!!input.fade,trimLogo:!!input.trimLogo,outlineMissing:!!input.outlineMissing,aiPlan:String(input.aiPlan||''),subject:validSubject(input.subject),luma:validLuma(input.luma),scrim:input.scrim!==false,tint:hexOrUndef(input.tint),shade:hexOrUndef(input.shade),edge:hexOrUndef(input.edge)||null,extend:input.extend!==false,alternates:validAlternates(input.alternates),platforms:Array.isArray(input.platforms)?PLATFORMS.map(p=>p.id).filter(id=>input.platforms!.includes(id)):[],campaign:cleanCampaign(input.campaign),placement:['fixed','master'].includes(input.placement||'')?input.placement:'auto',textPos:['top','bottom','left','right'].includes(input.textPos||'')?input.textPos:'auto',busy:validLuma(input.busy),fillColor:input.fillColor==='custom'?'custom':'edge',imageFit:FITS.includes(input.imageFit||'')?input.imageFit:input.imageFit===undefined&&input.extend===false?'fill':'auto',useAi:!!input.useAi,aiScene:validAiScene(input.aiScene),subjectManual:!!input.subjectManual&&!!validSubject(input.subject)};rgb(options.background);return options;
 }
 // One prepared source per master: roles, prepared assets, metrics and the exact-copy template.
 type Source={reserve?:boolean;soft?:Soft|null;logoOverText?:boolean;master:MasterNode;roles:Record<Role,string>;options:Options;sources:Assets;assets:Assets;metrics:Metrics|null;template:DesignNode|null;ready:boolean;primary:boolean};
@@ -1296,7 +1408,7 @@ async function alternateSources(primary:MasterNode,options:Options,warnings:Set<
     // Per-format settings still apply; their focus point refers to the primary picture, so it is left out here.
     const overrides:Record<string,Overrides>={};for(const [k,v] of Object.entries(options.variantOverrides||{})){const rest={...v};delete rest.focusX;delete rest.focusY;overrides[k]=rest;}
     let bg=options.background;try{bg=analyze(m).background;}catch(_e){}
-    const own:Options={...options,subjectManual:!!saved?.subjectManual,background:bg,alternates:[],variantOverrides:overrides,aiScene:a.aiScene||null,subject:a.subject||saved?.subject||null,luma:a.luma||null,busy:a.busy||null,tint:a.tint,shade:a.shade,edge:a.edge||null,visualMode:saved?.visualMode||options.visualMode};
+    const own:Options={...options,framing:{...sfClean(options.framing),core:saved?.framing?.core||null},subjectManual:!!saved?.subjectManual,background:bg,alternates:[],variantOverrides:overrides,aiScene:a.aiScene||null,subject:a.subject||saved?.subject||null,luma:a.luma||null,busy:a.busy||null,tint:a.tint,shade:a.shade,edge:a.edge||null,visualMode:saved?.visualMode||options.visualMode};
     out.push({master:m,roles:await rolesFor(m),options:own,sources:{},assets:{},metrics:null,template:null,ready:false,primary:false});
   }
   return out;
@@ -1612,7 +1724,9 @@ function singleImageFrame(src:Source,parent:FrameNode,w:number,h:number,opts:Opt
   return f;
 }
 
-async function generate(master:MasterNode,roles:Record<Role,string>,rawSizes:unknown,input:Options,progress:(done:number,total:number)=>void|Promise<void>=()=>{},isCancelled:()=>boolean=()=>false,widthLimit=Infinity){
+const previewTemp=new Set<FrameNode>();
+if(typeof figma.on==='function')figma.on('close',()=>{for(const t of previewTemp)try{if(!t.removed)t.remove();}catch(_e){}previewTemp.clear();});
+async function generate(master:MasterNode,roles:Record<Role,string>,rawSizes:unknown,input:Options,progress:(done:number,total:number)=>void|Promise<void>=()=>{},isCancelled:()=>boolean=()=>false,widthLimit=Infinity,previewOnly=false){
   const sizes=validateSizes(rawSizes),options=normalizeOptions(input),ai=validatePlan(options.aiPlan,sizes),warnings=new Set<string>();
   const list:Source[]=[{master,roles,options,sources:{},assets:{},metrics:null,template:null,ready:false,primary:true},...await alternateSources(master,options,warnings)];
   // A wide subject can be a pair of interacting characters. Keep the whole
@@ -1629,15 +1743,17 @@ async function generate(master:MasterNode,roles:Record<Role,string>,rawSizes:unk
   const plan=sizes.map(([w,h])=>{const src=pickSource(list,w,h),vo=variantOptions(src.options,w+'x'+h,src.primary?ai:{});const exact=!!vo.preserveMaster&&sameAspect(src.master,w,h);return {w,h,src,exact,soft:!!vo.preserveMaster&&!exact&&!vo.focusOverride&&vo.zoom===100&&(!vo.imageFit||['auto','extend'].includes(vo.imageFit))&&(!!src.reserve||aspectDistance(src.master,w,h)<=Math.log(h>w?SOFT_BG_TALL:SOFT_WIDE)),vo};});
   const badSource=new Map<Source,string>();
   const stage=figma.createFrame();figma.currentPage.appendChild(stage);stage.name='Banner Generator · подготовка';stage.fills=[];stage.clipsContent=false;stage.visible=false;stage.x=figma.viewport.center.x;stage.y=figma.viewport.center.y;
+  if(previewOnly)previewTemp.add(stage);
   let output:FrameNode|null=null,completed=0;const results:{id:string;w:number;h:number;name:string;status:Status;issues:Issue[];qa:QaReport}[]=[];
   try{
     for(const src of list){const mine=plan.filter(p=>p.src===src);if(mine.length)try{await prepareSource(src,stage,warnings,mine.some(p=>!p.exact),mine.some(p=>p.exact),mine.some(p=>!p.exact));}catch(e){badSource.set(src,messageText(e));}}
     if(isCancelled())throw new Error('Создание отменено.');
     if(plan.every(p=>badSource.has(p.src)))throw new Error(badSource.get(plan[0].src)||'Не удалось подготовить мастер.');
     if(options.useAi)for(const src of list)if(!src.options.aiScene&&plan.some(p=>p.src===src&&!p.exact))warnings.add('AI-кадрирование: для мастера «'+src.master.name+'» нет ответа AI — использован локальный анализ.');
-    output=figma.createFrame();figma.currentPage.appendChild(output);output.name='Banner Generator 2.0 · '+master.name;output.fills=[];output.clipsContent=false;
+    output=figma.createFrame();figma.currentPage.appendChild(output);output.name='Banner Generator 2.1 · '+master.name;output.fills=[];output.clipsContent=false;
     const board=sizeGrid(sizes,widthLimit),mb=master.absoluteBoundingBox!;
     output.y=mb.y;output.x=gridStartX(mb.x+mb.width+160,mb.y,board.width,board.height,output,stage);
+    if(previewOnly){previewTemp.add(output);output.x=-100000;output.y=-100000;output.name='Smart Framing · предпросмотр';}
     let maxX=0,maxY=0;
     for(const {w,h,src,exact,soft,vo} of plan){
       if(isCancelled())break;
@@ -1646,6 +1762,10 @@ async function generate(master:MasterNode,roles:Record<Role,string>,rawSizes:unk
       // AI framing (when on) replaces the detected object box: the whole subject or only its core, by the format's proportions.
       const ai=vo.focusOverride?null:aiFraming(src.options,w,h);
       const opts:Options={...vo,subjectGuessed:src.options.subjectGuessed,isBackground:src.options.isBackground,subject:vo.focusOverride?vo.subject:ai?ai.subject:src.options.subject,aiAnchor:ai?.anchor,luma:src.options.luma,busy:src.options.busy,tint:src.options.tint,shade:src.options.shade,edge:src.options.edge};
+      if(sfActive(opts)){
+        opts.context=src.options.subject;
+        opts.subject=opts.framing?.core||(!opts.subjectManual&&opts.useAi&&opts.aiScene?.core)||opts.subject;
+      }
       // Each format is isolated: an error removes only its own partial layers and leaves a Failed placeholder.
       const before=output.children.length,label=w+'×'+h,mine=new Set<string>();let v:FrameNode,issues:Issue[];
       const qa:QaReport={source:src.master.name.slice(0,120),mode:'Схема',adjustments:[],readings:[]};
@@ -1690,6 +1810,7 @@ async function generate(master:MasterNode,roles:Record<Role,string>,rawSizes:unk
         const nodes=qaNodes(v,exact);
         issues.push(...qaGeometry(v,src,opts,exact,geo.map,nodes,qa));
         contentChecks(v,src,opts,nodes,qa,issues);
+        sfReview(v,opts,geo.map,qa,issues);
         if(keepWhole)issues=issues.filter(i=>i.code!=='no-object');
         if(raster)issues.push({level:'warning',code:'raster',text:'Отдельных текстовых слоёв нет. Проверьте встроенные надписи вручную.'});
         if(opts.protect&&canProtect(opts))for(const e of issues)if(e.code==='protected')e.level='failed';
@@ -1707,11 +1828,11 @@ async function generate(master:MasterNode,roles:Record<Role,string>,rawSizes:unk
       results.push({id:v.id,w,h,name:v.name,status,issues,qa});
       v.x=x;v.y=y;maxX=Math.max(maxX,x+w);maxY=Math.max(maxY,y+h);completed++;await progress(completed,sizes.length);
     }
-    if(!completed){output.remove();output=null;throw new Error('Создание отменено.');}
-    output.resize(maxX,maxY);output.name='Banner Generator 2.0 · '+master.name+' · '+completed+' форматов';
+    if(!completed){previewTemp.delete(output);output.remove();output=null;throw new Error('Создание отменено.');}
+    output.resize(maxX,maxY);output.name='Banner Generator 2.1 · '+master.name+' · '+completed+' форматов';
     const labels=results.map(r=>r.w+'×'+r.h),perFormat=new Set([...warnings].filter(t=>labels.some(l=>t.startsWith(l))));
     return {output,completed,warnings:[...warnings],general:[...warnings].filter(t=>!perFormat.has(t)),results,cancelled:completed<sizes.length};
-  }catch(e){if(output&&!output.removed)output.remove();throw e;}finally{stage.remove();}
+  }catch(e){if(output&&!output.removed)output.remove();throw e;}finally{previewTemp.delete(stage);if(output&&output.removed)previewTemp.delete(output);stage.remove();}
 }
 type SavedSettings={roles:Record<Role,string>;sizes:Size[];options:Options};
 type BatchData={schema:1;ownerId:string;masterId:string;settings:SavedSettings;updatedAt:number};
@@ -1830,7 +1951,7 @@ async function capture(useSelected=false,expectedId=''){
     while(n&&n.type!=='PAGE'&&n.type!=='DOCUMENT'){
       if(n.type==='FRAME'){
         const batch=readBatch(n),trial=batch?null:readBatch(n,'trial');
-        const beta=!(batch||trial)&&(readBatch(n,'batch','BannerAdaptBeta118')||readBatch(n,'trial','BannerAdaptBeta118'));
+        const beta=!(batch||trial)&&(readBatch(n,'batch','BannerGenerator20')||readBatch(n,'trial','BannerGenerator20')||readBatch(n,'batch','BannerAdaptBeta118')||readBatch(n,'trial','BannerAdaptBeta118'));
         const d=batch||trial||beta||readBatch(n,'batch',PREVIOUS_NS)||readBatch(n,'trial',PREVIOUS_NS);
         if(d){
           const child=n.id!==picked.id&&isMaster(picked)?picked.id:'';
@@ -1846,7 +1967,7 @@ async function capture(useSelected=false,expectedId=''){
             for(const k of ROLE_KEYS)if(!d.settings.roles[k])d.settings.roles[k]=detected.roles[k];
             d.settings.options.preserveMaster=false;
           }
-          await showMaster(linked,d.settings,batch?n.id:'',seq,child,(batch||trial)?'Мастер из набора 2.0':'Мастер из прежнего набора');
+          await showMaster(linked,d.settings,batch?n.id:'',seq,child,(batch||trial)?'Мастер из набора 2.1':'Мастер из прежнего набора');
           if(seq===captureGeneration&&trial)restoreReport(n);return;
         }
       }
@@ -1900,7 +2021,7 @@ function validAiConfig(raw:unknown){
   const endpoint=text(raw.endpoint,300);if(endpoint&&!/^(https:\/\/|http:\/\/localhost[:/])/i.test(endpoint))throw new Error('Адрес AI должен начинаться с https:// (или http://localhost).');
   return {enabled:!!raw.enabled,provider:AI_PROVIDERS.includes(String(raw.provider))?String(raw.provider):'anthropic',model:text(raw.model,100),endpoint,key:text(raw.key,400)};
 }
-async function aiConfig(){try{return validAiConfig(await figma.clientStorage.getAsync('aiConfigGenerator20'));}catch(_e){return null;}}
+async function aiConfig(){try{return validAiConfig(await figma.clientStorage.getAsync('aiConfigGenerator21'));}catch(_e){return null;}}
 // Export: the banners of a created set (or trial), in descending area order. PNG at 1× is the lossless source; the panel
 // converts to the platform's format and fits the weight limit.
 async function exportTarget(id?:string):Promise<FrameNode>{
@@ -1937,7 +2058,7 @@ figma.ui.onmessage=async (message:UiMessage)=>{
   if(!message||typeof message.type!=='string')return;
   if(message.type==='ready'&&typeof message.bridge==='string'&&message.bridge.length<=100)bridge=message.bridge;
   if(bridge&&message.bridge!==bridge)return;
-  const operation=message.type==='generate'||message.type==='update'||message.type==='trial';let ownsBusy=false;
+  const operation=message.type==='sf-preview'||message.type==='generate'||message.type==='update'||message.type==='trial';let ownsBusy=false;
   try{
     if(message.type==='qa-result'){finishPixelJob(Number(message.job),message.measurements);return;}
     if(message.type==='cancel'){cancelled=true;for(const job of qaWait.keys())finishPixelJob(job,null);return;}
@@ -1949,7 +2070,7 @@ figma.ui.onmessage=async (message:UiMessage)=>{
       await capture();return;
     }
     if(message.type==='capture'){await capture(!!message.useSelected,message.id);return;}
-    if(message.type==='ai-config-save'){await figma.clientStorage.setAsync('aiConfigGenerator20',validAiConfig(message.config));send({type:'ai-config-saved'});return;}
+    if(message.type==='ai-config-save'){await figma.clientStorage.setAsync('aiConfigGenerator21',validAiConfig(message.config));send({type:'ai-config-saved'});return;}
     // The banners of the set that export would take: lets the panel offer single sizes. Read-only, so it also answers while busy.
     if(message.type==='export-list'){
       if(message.fromSelection){
@@ -2017,6 +2138,10 @@ figma.ui.onmessage=async (message:UiMessage)=>{
     const settings=settingsFrom(message.roles,message.sizes,message.options);
     const alt=message.type==='generate'&&Number.isInteger(message.alternative)&&Number(message.alternative)>0&&Number(message.alternative)<=5;
     let work=settings;
+    if(message.type==='sf-preview'){
+      const previewSizes:Size[]=[[1080,1920],[1080,1350],[1080,1080],[1920,1080],[160,600],[728,90]];
+      work=subsetSettings(settings,previewSizes);
+    }
     if(alt){
       const size=validateSizes([message.trialSize])[0];
       if(!settings.sizes.some(s=>s[0]===size[0]&&s[1]===size[1]))throw Error('Добавьте размер обратно в список форматов.');
@@ -2046,14 +2171,26 @@ figma.ui.onmessage=async (message:UiMessage)=>{
         }
       }
     }
-    const result=await generate(m,work.roles,work.sizes,forRun,async(done,total)=>{send({type:'progress',done,total});await new Promise(resolve=>setTimeout(resolve,0));},()=>cancelled,widthLimit);
+    const result=await generate(m,work.roles,work.sizes,forRun,async(done,total)=>{send({type:'progress',done,total});await new Promise(resolve=>setTimeout(resolve,0));},()=>cancelled,widthLimit,message.type==='sf-preview');
+    if(message.type==='sf-preview'){
+      const cards:{w:number;h:number;status:Status;notes:string;issue:string;bytes:Uint8Array}[]=[];
+      try{
+        for(let i=0;i<result.results.length&&!cancelled;i++){
+          const r=result.results[i],node=result.output.children[i];
+          const bytes=await node.exportAsync({format:'PNG',constraint:{type:'SCALE',value:Math.min(1,640/Math.max(r.w,r.h))}});
+          cards.push({w:r.w,h:r.h,status:r.status,notes:r.qa.adjustments.join(' · '),issue:r.issues.map(t=>t.text).join(' '),bytes});
+        }
+      }finally{previewTemp.delete(result.output);if(!result.output.removed)result.output.remove();}
+      send({type:'sf-cards',masterId:m.id,cards,cancelled});
+      return;
+    }
     let output=result.output,backupId='';const actual=completedSettings(work,result.completed);
     if(target&&result.results.every(r=>r.status==='failed')){
       output.remove();throw new Error('Все новые варианты с ошибкой. Сохранена прежняя версия. '+(result.results[0].issues[0]?.text||''));}
     if((target||message.type==='trial')&&(cancelled||result.cancelled)){output.remove();send({type:'status',text:'Обновление отменено. Прежний набор сохранён без изменений.'});return;}
     const isTrial=message.type==='trial',dataKey=isTrial?'trial':'batch';
     if(alt)output.name='Вариант · '+m.name+' · '+work.sizes[0].join('×');
-    if(isTrial)output.name='Проба 2.0 · '+m.name+' · '+work.sizes[0].join('×');
+    if(isTrial)output.name='Проба 2.1 · '+m.name+' · '+work.sizes[0].join('×');
     try{if(target){const backup=commitUpdate(target,output,m,isTrial?settings:actual,dataKey);backupId=isTrial?'':backup.id;output=target;}else registerBatch(output,m,isTrial?settings:actual,dataKey);}catch(e){if(!result.output.removed)result.output.remove();throw e;}
     if(!alt)try{saveSettings(m,settings);}catch(e){result.warnings.push('Не удалось сохранить настройки мастера: '+messageText(e));}
     figma.currentPage.selection=[output];send(selectionInfo());figma.viewport.scrollAndZoomIntoView([output]);if(!isTrial)send({type:'batches',items:listBatches(m.id),selectedId:output.id});

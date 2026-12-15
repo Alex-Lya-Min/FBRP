@@ -1,5 +1,5 @@
 "use strict";
-// Banner Generator 2.0 Alpha — local layout engine. Optional AI framing: one small request per master with the user's own key,
+// Banner Generator 2.1 Smart Framing — local layout engine. Optional AI framing: one small request per master with the user's own key,
 // the answer is the scene geometry only; every format is still computed locally.
 // Author: Алексей Лямин (Alex Lyamin) · https://alexlyamin.framer.website/ru-home
 
@@ -115,9 +115,9 @@ const ROLE_NAMES = {
   cta: 'Кнопка',
   visual: 'Изображение'
 };
-const DATA_NS = 'BannerGenerator20',
+const DATA_NS = 'BannerGenerator21',
   PREVIOUS_NS = 'BannerAdaptLocalV1',
-  BUILD = '2.0.0-alpha.1';
+  BUILD = '2.1.0-alpha.1';
 const AUTHOR_URL = 'https://alexlyamin.framer.website/ru-home';
 let masterId = '',
   busy = false,
@@ -1294,6 +1294,220 @@ function rawVisualGeometry(aw, ah, box, target, options) {
   };
 }
 // The same resolver drives both the candidate score and the node drawn in Figma.
+// Smart Framing. All object rectangles are normalized to the source scene.
+// For strips the reference axis is height. For the other families it is width.
+
+const SF_BASE = [80, 39, 47, 63, 70, 86];
+function sfFamily(w, h) {
+  const r = w / h;
+  return r >= 3.4 ? 0 : r >= 1.38 ? 1 : r >= .87 ? 2 : r >= .645 ? 3 : r >= .4 ? 4 : 5;
+}
+function sfClean(value) {
+  const a = record(value) ? value : {},
+    p = Array.isArray(a.profiles) ? a.profiles : [];
+  const profiles = SF_BASE.map((fallback, i) => {
+    const v = record(p[i]) ? p[i] : {};
+    const read = (x, d, lo, hi) => typeof x === 'number' && Number.isFinite(x) ? clamp(Math.round(x), lo, hi) : d;
+    return {
+      size: read(v.size, fallback, 15, 96),
+      x: read(v.x, 0, -36, 36),
+      y: read(v.y, 0, -36, 36)
+    };
+  });
+  return {
+    enabled: a.enabled !== false,
+    core: validSubject(a.core),
+    profiles
+  };
+}
+function sfActive(o) {
+  var _o$framing;
+  return !!((_o$framing = o.framing) !== null && _o$framing !== void 0 && _o$framing.enabled && o.subject && !o.preserveMaster && canProtect(o) && o.fit !== 'contain');
+}
+function sfAim(o, w, h) {
+  const i = sfFamily(w, h),
+    p = o.framing.profiles[i];
+  return {
+    p,
+    band: i === 0,
+    dim: i === 0 ? h : w
+  };
+}
+function sfPlace(frame, b, w, h, o) {
+  const crop = frame.children.find(n => n.name === 'Изображение · кадрирование');
+  if (!crop || crop.type !== 'FRAME' || !sfActive(o) || !crop.children.length) return null;
+  const n = crop.children[0],
+    s = o.subject,
+    a = o.context || s;
+  const W = crop.width,
+    H = crop.height,
+    ax = crop.x,
+    ay = crop.y;
+  const {
+    p,
+    band,
+    dim
+  } = sfAim(o, w, h);
+  const aw = n.width,
+    ah = n.height,
+    sw = aw * s.w,
+    sh = ah * s.h;
+  if (sw <= 0 || sh <= 0) return null;
+  const rules = platformRules(o.platforms, w, h),
+    inset = Math.min(w, h) * .034;
+  const x0 = inset,
+    x1 = W - inset,
+    y0 = Math.max(inset, h * rules.safeTop - ay + inset),
+    y1 = Math.min(H - inset, h * (1 - rules.safeBottom) - ay - inset);
+  if (x1 <= x0 || y1 <= y0) return null;
+  const goal = p.size * .01 * dim / (band ? sh : sw),
+    cap = Math.min(goal, (x1 - x0) / sw, (y1 - y0) / sh);
+  const free = [];
+  for (const k of QA_ROLES) {
+    const c = frame.children.find(t => t.name === ROLE_NAMES[k]),
+      r = c && relBox(c, frame);
+    if (!r) continue;
+    const g = Math.min(w, h) * .018;
+    free.push({
+      x: r.x - ax - g,
+      y: r.y - ay - g,
+      w: r.w + g * 2,
+      h: r.h + g * 2
+    });
+  }
+  const tx = b.visual.x - ax + b.visual.w * .5,
+    ty = b.visual.y - ay + b.visual.h * .5;
+  const baseX = tx + p.x * w / 100,
+    baseY = ty + p.y * h / 100;
+  const bounds = {
+    x: 0,
+    y: 0,
+    w: W,
+    h: H
+  };
+  let best = Infinity,
+    win = {
+      x: 0,
+      y: 0,
+      k: cap
+    };
+  // Try the requested size first. Use free edges of actual laid-out labels as
+  // anchors so a short headline can give room back to the picture.
+  for (const f of [1, .93, .84, .73, .60, .46, .32]) {
+    const k = cap * f,
+      iw = aw * k,
+      ih = ah * k,
+      bw = sw * k,
+      bh = sh * k;
+    const offsetX = iw * (s.x + s.w / 2),
+      offsetY = ih * (s.y + s.h / 2);
+    const xa = x0 + bw / 2,
+      xb = x1 - bw / 2,
+      ya = y0 + bh / 2,
+      yb = y1 - bh / 2;
+    const xs = [baseX, offsetX, W - iw + offsetX, W / 2, xa, xb],
+      ys = [baseY, offsetY, H - ih + offsetY, H / 2, ya, yb];
+    for (const z of free) {
+      xs.push(z.x - bw / 2, z.x + z.w + bw / 2);
+      ys.push(z.y - bh / 2, z.y + z.h + bh / 2);
+    }
+    const uniq = (v, lo, hi) => [...new Set(v.map(t => clamp(t, lo, hi)))];
+    const xx = uniq(xs, xa, xb),
+      yy = uniq(ys, ya, yb);
+    for (const cx of xx) for (const cy of yy) {
+      const x = cx - offsetX,
+        y = cy - offsetY;
+      const obj = {
+        x: cx - bw / 2,
+        y: cy - bh / 2,
+        w: bw,
+        h: bh
+      };
+      const near = {
+        x: x + iw * a.x,
+        y: y + ih * a.y,
+        w: iw * a.w,
+        h: ih * a.h
+      };
+      const dx = (cx - baseX) / W,
+        dy = (cy - baseY) / H;
+      const pad = 1 - overlap(bounds, {
+        x,
+        y,
+        w: iw,
+        h: ih
+      }) / (W * H);
+      const lost = 1 - overlap(bounds, near) / Math.max(.0001, area(near));
+      const seam = (x > .5 && s.x < .065 ? 1 : 0) + (x + iw < W - .5 && s.x + s.w > .935 ? 1 : 0) + (y > .5 && s.y < .065 ? 1 : 0) + (y + ih < H - .5 && s.y + s.h > .935 ? 1 : 0);
+      let cost = (1 - k / goal) * 5 + dx * dx * (p.x ? 58 : 15) + dy * dy * (p.y ? 58 : 15) + pad * (band ? .65 : 2.4) + lost * .85 + seam * .85;
+      if (cost >= best) continue;
+      for (const z of free) {
+        const cov = overlap(z, obj) / Math.max(.001, Math.min(area(obj), area(z)));
+        if (cov > .0001) cost += 7 + cov * 25;
+        if (cost >= best) break;
+      }
+      if (cost < best) {
+        best = cost;
+        win = {
+          x,
+          y,
+          k
+        };
+      }
+    }
+    if ((1 - cap * f / goal) * 5 > best) break;
+  }
+  for (const c of crop.children.slice(1)) c.remove();
+  rescaleSafe(n, win.k);
+  n.x = win.x;
+  n.y = win.y;
+  const color = rgb(edgeHex(o));
+  crop.fills = [{
+    type: 'SOLID',
+    color
+  }];
+  edgeFades(crop, n.x, n.y, n.width, n.height, color, s);
+  crop.setSharedPluginData(DATA_NS, 'sfCost', String(best));
+  crop.setSharedPluginData(DATA_NS, 'autoFit', '');
+  return (u, v) => ({
+    x: ax + n.x + u * n.width,
+    y: ay + n.y + v * n.height
+  });
+}
+function sfReview(frame, o, map, qa, issues) {
+  const crop = frame.children.find(n => n.name === 'Изображение · кадрирование');
+  if (!crop || !map || !o.subject || !crop.getSharedPluginData(DATA_NS, 'sfCost')) return;
+  const box = qaBox(o.subject, map),
+    {
+      p,
+      band,
+      dim
+    } = sfAim(o, frame.width, frame.height);
+  const actual = Math.round(100 * (band ? box.h : box.w) / dim);
+  qa.adjustments.push('Smart Framing · ' + (band ? 'высота ' : 'ширина ') + actual + '% из ' + p.size + '%');
+  if (actual < p.size * .72) issues.push({
+    level: 'warning',
+    code: 'subject-small',
+    text: 'Крупность ограничена свободным местом. Уточните рамку или поменяйте схему.'
+  });
+  const image = qaBox({
+    x: 0,
+    y: 0,
+    w: 1,
+    h: 1
+  }, map);
+  const ratio = overlap(image, {
+    x: 0,
+    y: 0,
+    w: frame.width,
+    h: frame.height
+  }) / (frame.width * frame.height);
+  if (!band && o.isBackground && ratio < .58) issues.push({
+    level: 'warning',
+    code: 'padding',
+    text: 'Фото покрывает только ' + Math.round(ratio * 100) + '% баннера. Проверьте фон.'
+  });
+}
 function canProtect(o) {
   return o.protect !== false && o.zoom === 100 && !o.focusOverride && !o.subjectGuessed && (o.imageFit === 'auto' || o.imageFit === 'extend' || !o.imageFit) && o.extend !== false;
 }
@@ -1434,7 +1648,7 @@ function fitStrip(b, assets, o, w, h) {
     }
   });
 }
-function visualInto(asset, parent, box, target, options, color) {
+function visualInto(asset, parent, box, target, options, color, defer = false) {
   const frame = figma.createFrame();
   parent.appendChild(frame);
   frame.name = 'Изображение · кадрирование';
@@ -1448,6 +1662,17 @@ function visualInto(asset, parent, box, target, options, color) {
   resetPosition(n);
   // A picture whose edges are one flat colour (object shot on a plain backdrop) can be smaller than its frame:
   // the rest is filled with that colour, so the whole object fits narrow formats instead of being cut.
+  if (defer) {
+    n.x = 0;
+    n.y = 0;
+    return {
+      frame,
+      map: (u, v) => ({
+        x: box.x + u * n.width,
+        y: box.y + v * n.height
+      })
+    };
+  }
   const g = visualGeometry(n.width, n.height, box, target, options);
   const edge = g.pad ? rgb(edgeHex(options)) : null;
   if (g.autoFit) frame.setSharedPluginData(DATA_NS, 'autoFit', '1');
@@ -1847,7 +2072,7 @@ function platformChecks(frame, w, h, ids, warnings) {
     if (bad) warnings.add(label + ': текст заходит в служебную зону ' + names(p => p.safeTop || p.safeBottom) + ' (верхние ' + Math.round(rules.safeTop * 100) + '%' + (rules.safeBottom ? ', нижние ' + Math.round(rules.safeBottom * 100) + '%' : '') + ').');
   }
 }
-// Banner Generator 2.0. Slots are in destination coordinates. No source
+// Banner Generator 2.1. Slots are in destination coordinates. No source
 // position is inherited. masterMetrics keeps the typographic relationships.
 function compositions(w, h, a, o) {
   const r = w / h,
@@ -2059,7 +2284,11 @@ function composeTarget(src, parent, w, h, o, mine, geo, qa) {
       const obj = g.map && o.subject ? qaBox(o.subject, g.map) : null;
       const scaleBonus = obj ? Math.min(.4, area(obj) / (w * h)) * 3.6 : 0;
       const reverseGap = obj && title ? Math.max(0, (obj.y - title.y - title.h) / h - .19) : 0;
-      const cost = 4 * whitespace + 4 * reverseGap - scaleBonus + scoreLayout(c, i * .35, a.visual, o, m, w, h).score + .52 * (issues.length - bad) + gap * 4 - .85 * Math.min(1, hs / Math.max(1, c.font)) + (q.overlap || 0) * .05 - (pref === c ? 3 : 0);
+      const crop = f.children.find(n => n.name === 'Изображение · кадрирование');
+      const fitCost = crop && crop.getSharedPluginData(DATA_NS, 'sfCost');
+      const baseline = scoreLayout(c, i * .35, a.visual, o, m, w, h);
+      const placement = fitCost ? Number(fitCost) * 1.6 + .26 * baseline.prior + .07 * i : baseline.score;
+      const cost = 4 * whitespace + 4 * reverseGap - scaleBonus + placement + .52 * (issues.length - bad) + gap * 4 - .85 * Math.min(1, hs / Math.max(1, c.font)) + (q.overlap || 0) * .05 - (pref === c ? 3 : 0);
       picks.push({
         frame: f,
         map: g.map,
@@ -2130,7 +2359,7 @@ function createVariant(assets, parent, w, h, options, m, warnings, geometry, cho
       h
     } : b.visual, b.visual, options.isBackground ? Object.assign({}, options, {
       fit: 'cover'
-    }) : options, color);
+    }) : options, color, sfActive(options));
     if (options.isBackground) map = v.map;
   }
   if (geometry) geometry.map = map;
@@ -2140,6 +2369,12 @@ function createVariant(assets, parent, w, h, options, m, warnings, geometry, cho
     contain(assets.logo, frame, b.logo, 'left', cap);
   }
   if (assets.cta && !b.ctaInStack) buttonInto(assets.cta, frame, b.cta, (hs || b.font) * (m.cta / m.head), m, options);
+  if (assets.visual && sfActive(options)) {
+    const adjusted = sfPlace(frame, b, w, h, options);
+    if (!adjusted) throw Error('Для защищённой области нет места в кадре.');
+    map = adjusted;
+    if (geometry) geometry.map = adjusted;
+  }
   if (assets.mark) placeMark(assets.mark, frame, w, h, options, map);
   for (const t of descendants(frame).filter(n => n.type === 'TEXT')) {
     const a = t.absoluteBoundingBox,
@@ -3167,6 +3402,7 @@ function validAlternates(raw) {
 }
 function normalizeOptions(input) {
   const options = {
+    framing: sfClean(input.framing),
     protect: input.protect !== false,
     autoInk: input.autoInk !== false,
     checkRender: input.checkRender !== false,
@@ -3239,7 +3475,7 @@ async function rolesFor(master) {
 async function alternateSources(primary, options, warnings) {
   const out = [];
   for (const a of options.alternates || []) {
-    var _readSettings;
+    var _readSettings, _saved$framing;
     const m = await figma.getNodeByIdAsync(a.id);
     if (!m || !isMaster(m) || m.removed || !isInside(m, figma.currentPage) || m.id === primary.id || isInside(m, primary) || isInside(primary, m)) {
       warnings.add('Дополнительный мастер недоступен на этой странице — его форматы собраны из основного.');
@@ -3259,6 +3495,9 @@ async function alternateSources(primary, options, warnings) {
       bg = analyze(m).background;
     } catch (_e) {}
     const own = Object.assign({}, options, {
+      framing: Object.assign({}, sfClean(options.framing), {
+        core: (saved === null || saved === void 0 || (_saved$framing = saved.framing) === null || _saved$framing === void 0 ? void 0 : _saved$framing.core) || null
+      }),
       subjectManual: !!(saved !== null && saved !== void 0 && saved.subjectManual),
       background: bg,
       alternates: [],
@@ -3908,7 +4147,14 @@ function singleImageFrame(src, parent, w, h, opts, geo) {
   }];
   return f;
 }
-async function generate(master, roles, rawSizes, input, progress = () => {}, isCancelled = () => false, widthLimit = Infinity) {
+const previewTemp = new Set();
+if (typeof figma.on === 'function') figma.on('close', () => {
+  for (const t of previewTemp) try {
+    if (!t.removed) t.remove();
+  } catch (_e) {}
+  previewTemp.clear();
+});
+async function generate(master, roles, rawSizes, input, progress = () => {}, isCancelled = () => false, widthLimit = Infinity, previewOnly = false) {
   const sizes = validateSizes(rawSizes),
     options = normalizeOptions(input),
     ai = validatePlan(options.aiPlan, sizes),
@@ -3965,6 +4211,7 @@ async function generate(master, roles, rawSizes, input, progress = () => {}, isC
   stage.visible = false;
   stage.x = figma.viewport.center.x;
   stage.y = figma.viewport.center.y;
+  if (previewOnly) previewTemp.add(stage);
   let output = null,
     completed = 0;
   const results = [];
@@ -3982,13 +4229,19 @@ async function generate(master, roles, rawSizes, input, progress = () => {}, isC
     if (options.useAi) for (const src of list) if (!src.options.aiScene && plan.some(p => p.src === src && !p.exact)) warnings.add('AI-кадрирование: для мастера «' + src.master.name + '» нет ответа AI — использован локальный анализ.');
     output = figma.createFrame();
     figma.currentPage.appendChild(output);
-    output.name = 'Banner Generator 2.0 · ' + master.name;
+    output.name = 'Banner Generator 2.1 · ' + master.name;
     output.fills = [];
     output.clipsContent = false;
     const board = sizeGrid(sizes, widthLimit),
       mb = master.absoluteBoundingBox;
     output.y = mb.y;
     output.x = gridStartX(mb.x + mb.width + 160, mb.y, board.width, board.height, output, stage);
+    if (previewOnly) {
+      previewTemp.add(output);
+      output.x = -100000;
+      output.y = -100000;
+      output.name = 'Smart Framing · предпросмотр';
+    }
     let maxX = 0,
       maxY = 0;
     for (const {
@@ -4018,6 +4271,11 @@ async function generate(master, roles, rawSizes, input, progress = () => {}, isC
         shade: src.options.shade,
         edge: src.options.edge
       });
+      if (sfActive(opts)) {
+        var _opts$framing, _opts$aiScene;
+        opts.context = src.options.subject;
+        opts.subject = ((_opts$framing = opts.framing) === null || _opts$framing === void 0 ? void 0 : _opts$framing.core) || !opts.subjectManual && opts.useAi && ((_opts$aiScene = opts.aiScene) === null || _opts$aiScene === void 0 ? void 0 : _opts$aiScene.core) || opts.subject;
+      }
       // Each format is isolated: an error removes only its own partial layers and leaves a Failed placeholder.
       const before = output.children.length,
         label = w + '×' + h,
@@ -4098,6 +4356,7 @@ async function generate(master, roles, rawSizes, input, progress = () => {}, isC
         const nodes = qaNodes(v, exact);
         issues.push(...qaGeometry(v, src, opts, exact, geo.map, nodes, qa));
         contentChecks(v, src, opts, nodes, qa, issues);
+        sfReview(v, opts, geo.map, qa, issues);
         if (keepWhole) issues = issues.filter(i => i.code !== 'no-object');
         if (raster) issues.push({
           level: 'warning',
@@ -4150,12 +4409,13 @@ async function generate(master, roles, rawSizes, input, progress = () => {}, isC
       await progress(completed, sizes.length);
     }
     if (!completed) {
+      previewTemp.delete(output);
       output.remove();
       output = null;
       throw new Error('Создание отменено.');
     }
     output.resize(maxX, maxY);
-    output.name = 'Banner Generator 2.0 · ' + master.name + ' · ' + completed + ' форматов';
+    output.name = 'Banner Generator 2.1 · ' + master.name + ' · ' + completed + ' форматов';
     const labels = results.map(r => r.w + '×' + r.h),
       perFormat = new Set([...warnings].filter(t => labels.some(l => t.startsWith(l))));
     return {
@@ -4170,6 +4430,8 @@ async function generate(master, roles, rawSizes, input, progress = () => {}, isC
     if (output && !output.removed) output.remove();
     throw e;
   } finally {
+    previewTemp.delete(stage);
+    if (output && output.removed) previewTemp.delete(output);
     stage.remove();
   }
 }
@@ -4512,7 +4774,7 @@ async function capture(useSelected = false, expectedId = '') {
       if (n.type === 'FRAME') {
         const batch = readBatch(n),
           trial = batch ? null : readBatch(n, 'trial');
-        const beta = !(batch || trial) && (readBatch(n, 'batch', 'BannerAdaptBeta118') || readBatch(n, 'trial', 'BannerAdaptBeta118'));
+        const beta = !(batch || trial) && (readBatch(n, 'batch', 'BannerGenerator20') || readBatch(n, 'trial', 'BannerGenerator20') || readBatch(n, 'batch', 'BannerAdaptBeta118') || readBatch(n, 'trial', 'BannerAdaptBeta118'));
         const d = batch || trial || beta || readBatch(n, 'batch', PREVIOUS_NS) || readBatch(n, 'trial', PREVIOUS_NS);
         if (d) {
           const child = n.id !== picked.id && isMaster(picked) ? picked.id : '';
@@ -4531,7 +4793,7 @@ async function capture(useSelected = false, expectedId = '') {
             for (const k of ROLE_KEYS) if (!d.settings.roles[k]) d.settings.roles[k] = detected.roles[k];
             d.settings.options.preserveMaster = false;
           }
-          await showMaster(linked, d.settings, batch ? n.id : '', seq, child, batch || trial ? 'Мастер из набора 2.0' : 'Мастер из прежнего набора');
+          await showMaster(linked, d.settings, batch ? n.id : '', seq, child, batch || trial ? 'Мастер из набора 2.1' : 'Мастер из прежнего набора');
           if (seq === captureGeneration && trial) restoreReport(n);
           return;
         }
@@ -4686,7 +4948,7 @@ function validAiConfig(raw) {
 }
 async function aiConfig() {
   try {
-    return validAiConfig(await figma.clientStorage.getAsync('aiConfigGenerator20'));
+    return validAiConfig(await figma.clientStorage.getAsync('aiConfigGenerator21'));
   } catch (_e) {
     return null;
   }
@@ -4793,7 +5055,7 @@ figma.ui.onmessage = async message => {
   if (!message || typeof message.type !== 'string') return;
   if (message.type === 'ready' && typeof message.bridge === 'string' && message.bridge.length <= 100) bridge = message.bridge;
   if (bridge && message.bridge !== bridge) return;
-  const operation = message.type === 'generate' || message.type === 'update' || message.type === 'trial';
+  const operation = message.type === 'sf-preview' || message.type === 'generate' || message.type === 'update' || message.type === 'trial';
   let ownsBusy = false;
   try {
     if (message.type === 'qa-result') {
@@ -4829,7 +5091,7 @@ figma.ui.onmessage = async message => {
       return;
     }
     if (message.type === 'ai-config-save') {
-      await figma.clientStorage.setAsync('aiConfigGenerator20', validAiConfig(message.config));
+      await figma.clientStorage.setAsync('aiConfigGenerator21', validAiConfig(message.config));
       send({
         type: 'ai-config-saved'
       });
@@ -5014,6 +5276,10 @@ figma.ui.onmessage = async message => {
     const settings = settingsFrom(message.roles, message.sizes, message.options);
     const alt = message.type === 'generate' && Number.isInteger(message.alternative) && Number(message.alternative) > 0 && Number(message.alternative) <= 5;
     let work = settings;
+    if (message.type === 'sf-preview') {
+      const previewSizes = [[1080, 1920], [1080, 1350], [1080, 1080], [1920, 1080], [160, 600], [728, 90]];
+      work = subsetSettings(settings, previewSizes);
+    }
     if (alt) {
       var _work$options$variant;
       const size = validateSizes([message.trialSize])[0];
@@ -5065,7 +5331,41 @@ figma.ui.onmessage = async message => {
         total
       });
       await new Promise(resolve => setTimeout(resolve, 0));
-    }, () => cancelled, widthLimit);
+    }, () => cancelled, widthLimit, message.type === 'sf-preview');
+    if (message.type === 'sf-preview') {
+      const cards = [];
+      try {
+        for (let i = 0; i < result.results.length && !cancelled; i++) {
+          const r = result.results[i],
+            node = result.output.children[i];
+          const bytes = await node.exportAsync({
+            format: 'PNG',
+            constraint: {
+              type: 'SCALE',
+              value: Math.min(1, 640 / Math.max(r.w, r.h))
+            }
+          });
+          cards.push({
+            w: r.w,
+            h: r.h,
+            status: r.status,
+            notes: r.qa.adjustments.join(' · '),
+            issue: r.issues.map(t => t.text).join(' '),
+            bytes
+          });
+        }
+      } finally {
+        previewTemp.delete(result.output);
+        if (!result.output.removed) result.output.remove();
+      }
+      send({
+        type: 'sf-cards',
+        masterId: m.id,
+        cards,
+        cancelled
+      });
+      return;
+    }
     let output = result.output,
       backupId = '';
     const actual = completedSettings(work, result.completed);
@@ -5085,7 +5385,7 @@ figma.ui.onmessage = async message => {
     const isTrial = message.type === 'trial',
       dataKey = isTrial ? 'trial' : 'batch';
     if (alt) output.name = 'Вариант · ' + m.name + ' · ' + work.sizes[0].join('×');
-    if (isTrial) output.name = 'Проба 2.0 · ' + m.name + ' · ' + work.sizes[0].join('×');
+    if (isTrial) output.name = 'Проба 2.1 · ' + m.name + ' · ' + work.sizes[0].join('×');
     try {
       if (target) {
         const backup = commitUpdate(target, output, m, isTrial ? settings : actual, dataKey);

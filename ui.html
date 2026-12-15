@@ -140,19 +140,27 @@ input[type=checkbox]:disabled{opacity:.4;cursor:not-allowed}
 #roles-section{margin-top:0}.next-variant{margin-top:7px;font-size:11px;color:var(--lime)}
 #role-summary{font-size:12px;line-height:1.55;border-left:2px solid var(--lime);padding:4px 10px;margin:12px 0}
 #role-summary.review{border-color:var(--pink)}.notice{margin:10px 0;color:var(--muted);font-size:11px}
+#sf-head{margin:4px 0 0}.sf-switch{display:flex;gap:6px;margin:9px 0}.sf-switch button{flex:1}
+.sf-switch button[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}#sf-inner[aria-pressed=true]{color:#ff95c0;border-color:#ff95c0}
+#sf-controls{margin:10px 0 14px;padding:10px;border:1px solid var(--line);background:#101316}
+.sf-range{display:grid;grid-template-columns:119px minmax(0,1fr) 40px;align-items:center;gap:5px;font-size:12px;margin:10px 0}
+.sf-range input{padding:0;accent-color:var(--lime);width:100%;min-width:0;height:20px}.sf-range output{text-align:right;color:var(--lime)}
+#sf-controls button{font-size:11px;padding:8px 6px}#sf-preview{color:var(--lime);border-color:#657d3d}#sf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#sf-grid button{padding:4px;overflow:hidden}
+#sf-grid img{display:block;width:100%;height:100px;object-fit:contain;margin-bottom:4px}#sf-large img{display:block;max-height:350px;max-width:100%;margin:12px auto}#sf-large p{font-size:11px;color:#c6cbd3}
+#core-box{border:2px solid #ff69ac}#cross{display:none}#sf-jump{white-space:normal}#sf-head [hidden],#sf-controls[hidden]{display:none!important}
 </style><script>
 (function(){
  if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...args){this.textContent='';this.append(...args)};
  const alertUI=text=>{const el=document.getElementById('capture-note');if(el){el.textContent=text;el.className='tiny error'}const info=document.getElementById('status');if(info)info.textContent=text};
- addEventListener('error',e=>{if(e.message)alertUI('Ошибка панели 2.0, строка '+e.lineno+' · '+String(e.message).slice(0,120));});
- addEventListener('unhandledrejection',e=>alertUI('Ошибка панели 2.0 · '+String(e.reason?.message||'Проверьте настройки').slice(0,120)));
+ addEventListener('error',e=>{if(e.message)alertUI('Ошибка панели 2.1, строка '+e.lineno+' · '+String(e.message).slice(0,120));});
+ addEventListener('unhandledrejection',e=>alertUI('Ошибка панели 2.1 · '+String(e.reason?.message||'Проверьте настройки').slice(0,120)));
 })();
 
 try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),clear:()=>m.clear(),key:i=>Array.from(m.keys())[i]??null,get length(){return m.size}},configurable:true})}
 </script></head><body><div id="plugin-root">
 <header>
-<div class="row between"><h1>Banner Generator</h1><span class="tag" id="tag">2.0 α · Локально</span></div>
-<p class="muted">Сборка под каждый размер из слоёв мастера</p>
+<div class="row between"><h1>Banner Generator</h1><span class="tag" id="tag">2.1 α · Smart Framing</span></div>
+<p class="muted">Крупность объекта и кадрирование по форматам</p>
 <nav class="tabs" role="tablist" aria-label="Шаги работы"><button type="button" class="tab active" role="tab" id="tabbtn-master" data-tab="master" aria-selected="true" aria-controls="tab-master"><span class="step">01</span>Мастер</button><button type="button" class="tab" role="tab" id="tabbtn-content" data-tab="content" aria-selected="false" aria-controls="tab-content"><span class="step">02</span>Контент</button><button type="button" class="tab" role="tab" id="tabbtn-formats" data-tab="formats" aria-selected="false" aria-controls="tab-formats"><span class="step">03</span>Форматы</button><button type="button" class="tab" role="tab" id="tabbtn-look" data-tab="look" aria-selected="false" aria-controls="tab-look"><span class="step">04</span>Генерация</button><button type="button" class="tab" role="tab" id="tabbtn-result" data-tab="result" aria-selected="false" aria-controls="tab-result"><span class="step">05</span>Результат</button></nav>
 </header>
 <main>
@@ -165,7 +173,7 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 <div id="master" class="selection"><strong>Выделите баннер в Figma</strong><span class="muted">Фрейм, группа, компонент, экземпляр или изображение.</span></div>
 <p id="save-status" class="tiny muted">Настройки сохраняются для каждого мастера.</p><div class="row"><button id="save-settings" disabled>Сохранить настройки</button><button id="reset-settings" disabled title="Вернуть роли, форматы и параметры к исходным">Сбросить настройки</button></div>
 <div id="preflight" hidden></div><button id="review-content" type="button" style="width:100%;margin-top:10px">Проверить контент →</button>
-<div class="quick"><button id="beta-go" type="button" disabled>Проба 970×250</button><button type="button" id="beta-six" disabled>Выбрать 6 тестовых</button><button type="button" id="beta-all" disabled>Все 40 размеров</button></div>
+<button id="sf-jump" type="button" style="width:100%;margin-top:8px;color:var(--lime)">Настроить кадр и посмотреть 6 форматов →</button><div class="quick"><button id="beta-go" type="button" disabled>Проба 970×250</button><button type="button" id="beta-six" disabled>Выбрать 6 тестовых</button><button type="button" id="beta-all" disabled>Все 40 размеров</button></div>
 <p class="tiny muted">Повторная проба заменит предыдущую. Выбор 6 или 40 размеров заменит список, включая свои размеры. Площадки сохранятся.</p>
 <img id="master-preview"  class="preview" hidden alt="Мастер-баннер">
 <div class="field-title">Дополнительные мастера</div>
@@ -204,21 +212,28 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 </details>
 </div>
 <div class="panel" role="tabpanel" id="tab-look" aria-labelledby="tabbtn-look" hidden>
-<details id="beta-settings" open><summary>Автокоррекция и проверка</summary>
-<div class="switchrow"><label for="protect">Сохранять объект в кадре при «Авто»</label><input id="protect" class="toggle" type="checkbox" checked></div>
-<div class="switchrow"><label for="checkRender">Проверять контраст по готовому баннеру</label><input id="checkRender" class="toggle" type="checkbox" checked></div>
-<div class="switchrow"><label for="autoInk">Менять светлый и тёмный текст по фону</label><input id="autoInk" class="toggle" type="checkbox" checked></div>
-<div class="switchrow"><label for="scrim">Добавлять подложку под текст</label><input type="checkbox" class="toggle" id="scrim" checked></div>
-<p class="tiny muted">Проверка идёт локально. Цвета замены — #101B32 и белый. Логотип, кнопка и точные копии сохраняют цвета мастера. Автокоррекция требует проверки контраста.</p>
-</details>
 <details class="section" id="crop-section" open><summary>Изображение и композиция</summary>
+<div id="sf-head">
+ <div class="switchrow"><label for="sf-on"><b>Smart Framing</b> · 2.1</label><input id="sf-on" type="checkbox" class="toggle" checked></div>
+ <div id="sf-guide" class="tiny muted">Проверьте главную область. Для таксы обведите морду с чашкой, для предмета — весь предмет.</div>
+ <div class="sf-switch"><button type="button" id="sf-inner" aria-pressed="true">Главное</button><button type="button" id="sf-outer" aria-pressed="false">Окружение</button></div>
+ <div id="sf-detail" class="tiny">Розовая рамка остаётся в кадре. Обведите её мышью.</div>
+</div>
+<div id="crop" class="crop" hidden><img id="visual-preview" alt="Обведите главный объект" draggable="false"><span id="subject-box" class="subject" hidden></span><span id="core-box" class="subject core" hidden></span><span id="cross" class="cross"></span></div>
+<div class="row between"><span id="subject-note" class="tiny muted">Главный объект: ищем…</span><button id="subject-auto" type="button">Найти заново</button></div>
+<div id="sf-controls">
+<div class="field"><label for="sf-group">Группа форматов</label><select id="sf-group"><option value="4">Сторис · 1080 × 1920</option><option value="3">Вертикали · 1080 × 1350</option><option value="2">Квадраты · 1080 × 1080</option><option value="1">Горизонтали · 1920 × 1080</option><option value="5">Узкие вертикали · 160 × 600</option><option value="0">Полосы · 728 × 90</option></select></div>
+<div class="sf-range"><label id="sf-axis" for="sf-size">Ширина объекта</label><input id="sf-size" type="range" min="15" max="96" step="1" value="70"><output id="sf-size-out">70%</output></div>
+<div class="sf-range"><label for="sf-x">Сдвиг по X</label><input id="sf-x" type="range" min="-36" max="36" step="1" value="0"><output id="sf-x-out">0%</output></div>
+<div class="sf-range"><label for="sf-y">Сдвиг по Y</label><input id="sf-y" type="range" min="-36" max="36" step="1" value="0"><output id="sf-y-out">0%</output></div>
+<div class="row between"><button id="sf-reset">Сбросить группу</button><button id="sf-preview">Предпросмотр 6 форматов</button></div>
+<p class="tiny muted" id="sf-message">Изменения действуют на все размеры выбранной группы. При нехватке места плагин уменьшит объект.</p>
+<div id="sf-grid"></div><div id="sf-large" hidden></div>
+</div>
 <div class="field"><label for="imageFit">Масштаб картинки</label><select id="imageFit"><option value="auto">Авто — плагин решает сам</option><option value="fill">Заполнять баннер — по большей стороне, края обрезаются</option><option value="width">По ширине баннера — пропорционально</option><option value="height">По высоте баннера — пропорционально</option><option value="extend">Вписывать объект — с мягкой заливкой</option></select></div>
 <p id="edge-note" class="tiny muted">«Авто» при масштабе 100% вписывает размеченный объект, если он обрезается. Свободное место заполняется цветом из палитры картинки или выбранным фоном. Для намеренной обрезки выберите «Заполнять баннер».</p>
 <div class="field"><label for="visualMode">Размещение изображения</label><select id="visualMode"><option value="auto">Авто — как в мастере</option><option value="background">Фон на весь баннер</option><option value="block">Отдельный блок</option></select></div>
 <p id="image-mode-note" class="tiny muted">Картинка, перекрывающая весь мастер, масштабируется как фон без искажения пропорций. При смене формата края обрезаются.</p>
-<p class="tiny muted">Проверьте, как плагин определил главный объект. Чтобы поправить рамку, обведите объект мышью на превью.</p>
-<div id="crop" class="crop" hidden><img id="visual-preview" alt="Обведите главный объект" draggable="false"><span id="subject-box" class="subject" hidden></span><span id="core-box" class="subject core" hidden></span><span id="cross" class="cross"></span></div>
-<div class="row between"><span id="subject-note" class="tiny muted">Главный объект: ищем…</span><button id="subject-auto" type="button">Найти заново</button></div>
 <div class="two"><div class="field"><label>Фокус X, %</label><input type="number" id="focusX" value="50" min="0" max="100"></div><div class="field"><label>Фокус Y, %</label><input type="number" id="focusY" value="50" min="0" max="100"></div></div>
 <div class="two"><div class="field"><label>Масштаб, %</label><input type="number" id="zoom" value="100" min="100" max="500"></div><div class="field"><label>Изображение</label><select id="fit"><option value="cover">Заполнить область</option><option value="contain">Показать целиком</option></select></div></div>
 <div class="field"><label for="placement">Расстановка текста</label><select id="placement"><option value="auto">Авто — текст не закрывает объект</option><option value="master">Как в мастере — текст там же, где в мастере</option><option value="fixed">Всегда по основной схеме</option></select></div>
@@ -227,6 +242,13 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 
 <div class="switchrow"><label for="fade">Мягкие края изображения</label><input type="checkbox" class="toggle" id="fade" checked></div>
 <p class="tiny muted">Для отдельного блока: масштаб 100% + «Показать целиком» сохраняет всё изображение. Фон всегда заполняет баннер с обрезкой краёв.</p></details>
+<details id="beta-settings" open><summary>Автокоррекция и проверка</summary>
+<div class="switchrow"><label for="protect">Сохранять объект в кадре при «Авто»</label><input id="protect" class="toggle" type="checkbox" checked></div>
+<div class="switchrow"><label for="checkRender">Проверять контраст по готовому баннеру</label><input id="checkRender" class="toggle" type="checkbox" checked></div>
+<div class="switchrow"><label for="autoInk">Менять светлый и тёмный текст по фону</label><input id="autoInk" class="toggle" type="checkbox" checked></div>
+<div class="switchrow"><label for="scrim">Добавлять подложку под текст</label><input type="checkbox" class="toggle" id="scrim" checked></div>
+<p class="tiny muted">Проверка идёт локально. Цвета замены — #101B32 и белый. Логотип, кнопка и точные копии сохраняют цвета мастера. Автокоррекция требует проверки контраста.</p>
+</details>
 <details class="section"><summary>Цвет и текст</summary><div class="field"><label for="background">Фон ресайзов</label><input type="color" id="background" value="#081226"></div>
 <div class="field"><label for="fillColor">Чем заливать место, не закрытое картинкой</label><select id="fillColor"><option value="edge">По палитре изображения (авто)</option><option value="custom">Цветом «Фон ресайзов»</option></select></div><p class="tiny muted">Заливка видна, только если картинка не закрывает баннер целиком: режимы «Вписывать объект», «По ширине» и «По высоте», а также «Авто», когда требуется вписать объект или продолжить однотонный фон. При выборе цвета этот пункт переключается на «Фон ресайзов».</p>
 <div class="field"><label for="minFont">Минимальный размер текста, px</label><input type="number" id="minFont" value="12" min="6" max="48"></div>
@@ -312,7 +334,7 @@ function readCurrent(asChild=false,boot=false){
   const retry=!connected;
   captureTimer=setTimeout(()=>{
     finishCapture();
-    const text=connected?'Нет ответа на запрос выделения. Выберите один фрейм и повторите.':'Нет связи с Figma. Закройте плагин и откройте Banner Generator 2.0 Beta из новой папки.';
+    const text=connected?'Нет ответа на запрос выделения. Выберите один фрейм и повторите.':'Нет связи с Figma. Закройте плагин и откройте Banner Generator 2.1 Smart Framing из новой папки.';
     captureNote(text,'error');setStatus(text,'error');refresh();
   },9000);
   post(retry?{type:'ready'}:{type:'capture',useSelected:asChild,id:asChild?linkedId:''});
@@ -366,6 +388,93 @@ const variantFields=['focusX','focusY','zoom','headlineScale','visualSide','text
 const val=id=>$(id).value??$(id).getAttribute('value')??'';
 const bool=id=>$(id).checked;
 function disable(el,yes){el.disabled=yes;el.toggleAttribute('disabled',yes)}
+const sfDefaults=[80,39,47,63,70,86],sfKeys=['size','x','y'];
+let sfProfiles=sfDefaults.map(size=>({size,x:0,y:0})),sfCore=null,sfEditing='inner',sfDraft=null,sfLinks=[],sfWaiting=false;
+function sfRead(){
+ return {enabled:bool('sf-on'),profiles:sfProfiles.map(p=>({...p})),core:sfCore||sfGetCore()};
+}
+function sfGetCore(){
+ if(!bool('sf-on'))return null;
+ if(sfCore)return sfCore;
+ if(subjectSource==='ai'&&sceneAi)return sceneAi.core||sceneAi.subject;
+ return subjectSource==='user'?subject:sceneInfo?.core||subject;
+}
+function sfGroup(){
+ const p=sfProfiles[Number(val('sf-group'))];
+ $('sf-axis').textContent=val('sf-group')==='0'?'Высота объекта':'Ширина объекта';
+ for(const k of sfKeys){$('sf-'+k).value=p[k];$('sf-'+k+'-out').textContent=(p[k]>0&&k!=='size'?'+':'')+p[k]+'%';}
+}
+function sfClear(){
+ for(const link of sfLinks)URL.revokeObjectURL(link);sfLinks=[];
+ $('sf-grid').replaceChildren();$('sf-large').hidden=true;$('sf-large').replaceChildren();
+}
+function sfInvalidate(){
+ if(sfLinks.length){sfClear();$('sf-message').textContent='Настройки изменились. Обновите предпросмотр.';}
+}
+function sfLoad(saved){
+ sfClear();sfWaiting=false;sfCore=saved?.subjectManual?saved?.framing?.core||null:null;
+ sfProfiles=sfDefaults.map((size,k)=>({...{size,x:0,y:0},...(saved?.framing?.profiles?.[k]||{})}));
+ $('sf-on').checked=saved?.framing?.enabled!==false;$('sf-group').value='4';sfGroup();sfEditing='inner';sfDraft=null;dragStart=null;
+ $('sf-message').textContent='Настройка действует на всю группу. Если места мало, объект уменьшится.';
+}
+function sfUi(){
+ const on=bool('sf-on');$('sf-jump').disabled=running||!master;
+ $('sf-controls').hidden=!on;$('sf-inner').parentElement.hidden=!on;$('sf-detail').hidden=!on;
+ const reason=bool('preserveMaster')?'Выключите адаптацию мастера в «Форматах».':!bool('protect')?'Включите защиту объекта.':Number(val('zoom'))!==100||!['auto','extend'].includes(val('imageFit'))||val('fit')==='contain'?'Верните масштаб 100%, заполнение и режим «Авто».':!subject?'Задайте рамку на картинке.':'';
+ $('sf-guide').textContent=!on?'Используется кадрирование версии 2.0. Обведите весь объект.':reason?'Smart Framing не активен. '+reason:'Выберите рамку и обведите нужную область мышью. Изменения применятся ко всему набору.';
+ $('sf-guide').style.color=on&&reason?'#ffbf6a':'';
+ $('sf-inner').setAttribute('aria-pressed',String(sfEditing==='inner'));$('sf-outer').setAttribute('aria-pressed',String(sfEditing==='outer'));
+ $('sf-detail').textContent=sfEditing==='inner'?'Розовая рамка останется в кадре. Например, морда и чашка.':'Лаймовая рамка задаёт окружение. Его края можно обрезать.';
+ for(const id of ['sf-inner','sf-outer','sf-reset','subject-auto'])$(id).disabled=running;
+ $('sf-preview').disabled=running||!master||analyzing||!visualId||!!reason||alternates.some(a=>!a.info);
+}
+function sfUnion(a,b){
+ if(!a)return b;if(!b)return a;
+ const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y);
+ return {x,y,w:Math.max(a.x+a.w,b.x+b.w)-x,h:Math.max(a.y+a.h,b.y+b.h)-y};
+}
+function sfSet(rect){
+ const old=sfGetCore();
+ if(!bool('sf-on')){sfCore=null;setSubject(rect,'user');return;}
+ sfCore=sfEditing==='inner'?rect:old||rect;
+ setSubject(sfUnion(sfEditing==='inner'?subject:rect,sfCore),'user');
+}
+function sfRender(m){
+ sfWaiting=false;sfClear();
+ if(m.masterId!==master?.id)return;
+ if(m.cancelled){$('sf-message').textContent='Предпросмотр отменён.';return;}
+ $('sf-message').textContent='Нажмите на миниатюру, чтобы увеличить её и настроить группу. Пробные фреймы удалены.';
+ 
+ for(const card of m.cards){
+  const href=URL.createObjectURL(new Blob([new Uint8Array(card.bytes)],{type:'image/png'}));sfLinks.push(href);
+  const a=document.createElement('button'),pic=new Image(),label=document.createElement('span');
+  const r=card.w/card.h,k=r>=3.4?0:r>=1.38?1:r>=.87?2:r>=.645?3:r>=.4?4:5;
+  pic.src=href;label.textContent=card.w+'×'+card.h+(card.status==='passed'?'':card.status==='warning'?' ⚠':' ✕');
+  a.type='button';a.append(pic,label);a.onclick=()=>{
+    if(running)return;
+    $('sf-group').value=String(k);sfGroup();const big=new Image(),note=document.createElement('p');big.src=href;
+    note.textContent=[label.textContent,card.notes,card.issue].filter(Boolean).join(' · ');
+    $('sf-large').replaceChildren(big,note);$('sf-large').hidden=false;$('sf-large').scrollIntoView({block:'nearest'});
+  };
+  $('sf-grid').append(a);
+ }
+}
+for(const k of ['inner','outer'])$('sf-'+k).onclick=()=>{sfEditing=k;sfUi();drawSubject();};
+$('sf-group').onchange=sfGroup;
+$('sf-on').onchange=()=>{sfInvalidate();sfEditing='inner';sfUi();drawSubject();};
+for(const k of sfKeys)$('sf-'+k).oninput=()=>{sfProfiles[Number(val('sf-group'))][k]=Number(val('sf-'+k));sfGroup();sfInvalidate();};
+$('sf-reset').onclick=()=>{const i=Number(val('sf-group'));sfProfiles[i]={size:sfDefaults[i],x:0,y:0};sfGroup();sfInvalidate();queueSave();};
+$('sf-preview').onclick=()=>{
+ if(!master||running||analyzing)return;
+ try{
+  const sizes=getSizes();if(!sizes.length)throw Error('Выберите хотя бы один формат.');
+  clearTimeout(saveTimer);sfClear();sfWaiting=true;running=true;refresh();$('sf-message').textContent='Собираем 6 контрольных форматов…';
+  withAi(()=>post({type:'sf-preview',masterId:master.id,roles:roles(),sizes,options:options()}));
+ }catch(e){running=false;sfWaiting=false;refresh();setStatus(e.message,'error');}
+};
+$('sf-jump').onclick=()=>{showTab('look');$('crop-section').open=true;};
+document.querySelector('main').addEventListener('input',e=>{if(!['sf-group','batch-select','export-reviewed','qa-filter'].includes(e.target.id))sfInvalidate()});
+
 function setStatus(text,kind=''){ $('status').textContent=text;$('status').className='status '+kind; }
 function largestFirst(a,b){return b[0]*b[1]-a[0]*a[1]||b[0]-a[0];}
 function getSizes(){let sizes=presets.filter(s=>selected.has(s.join('x')));const raw=String(val('custom')).trim();if(raw){for(const line of raw.split(/[\n;,]+/)){if(!line.trim())continue;const match=line.trim().match(/^(\d+)\s*[xх×*]\s*(\d+)$/i);if(!match)throw Error('Размер «'+line+'»: используйте запись 800x1200.');sizes.push([+match[1],+match[2]])}}const unique=[...new Map(sizes.map(s=>[s.join('x'),s])).values()];if(unique.length>60)throw Error('Максимум 60 форматов за запуск.');if(unique.some(s=>s.some(v=>v<32||v>6000)))throw Error('Каждая сторона: от 32 до 6000 px.');return unique.sort(largestFirst);}
@@ -390,8 +499,9 @@ function renderPresets(){const root=$('presets');root.replaceChildren();
     const grid=document.createElement('div');grid.className='presets';for(const z of [...p.sizes].sort(largestFirst))grid.append(sizeButton(z));box.append(head,note,grid);root.append(box);}
   refresh()}
 function roles(){return Object.fromEntries(keys.map(k=>[k,String(val('role-'+k))]));}
-function setRoleOptions(data){const root=$('roles');root.replaceChildren();keys.forEach(k=>{const field=document.createElement('div'),label=document.createElement('label');field.className='field';label.textContent=labels[k];label.htmlFor='role-'+k;const row=document.createElement('div');row.className='role-row';const select=document.createElement('select');select.id='role-'+k;const empty=document.createElement('option');empty.value='';empty.textContent='Не использовать';select.append(empty);data.candidates.forEach(c=>{if(c.id===data.id&&k!=='visual')return;const option=document.createElement('option');option.value=c.id;option.textContent=c.name+' · '+c.width+'×'+c.height;select.append(option)});select.value=data.roles[k]||'';select.setAttribute('value',select.value);const inspect=document.createElement('button');inspect.textContent='↗';inspect.title='Показать слой на холсте';inspect.addEventListener('click',()=>{const id=val('role-'+k);if(id)post({type:'select-layer',id})});select.addEventListener('change',()=>{if(k==='visual'){subject=null;subjectSource='auto';}requestVisual()});row.append(select,inspect);field.append(label,row);root.append(field)});}
+function setRoleOptions(data){const root=$('roles');root.replaceChildren();keys.forEach(k=>{const field=document.createElement('div'),label=document.createElement('label');field.className='field';label.textContent=labels[k];label.htmlFor='role-'+k;const row=document.createElement('div');row.className='role-row';const select=document.createElement('select');select.id='role-'+k;const empty=document.createElement('option');empty.value='';empty.textContent='Не использовать';select.append(empty);data.candidates.forEach(c=>{if(c.id===data.id&&k!=='visual')return;const option=document.createElement('option');option.value=c.id;option.textContent=c.name+' · '+c.width+'×'+c.height;select.append(option)});select.value=data.roles[k]||'';select.setAttribute('value',select.value);const inspect=document.createElement('button');inspect.textContent='↗';inspect.title='Показать слой на холсте';inspect.addEventListener('click',()=>{const id=val('role-'+k);if(id)post({type:'select-layer',id})});select.addEventListener('change',()=>{if(k==='visual'){sfCore=null;sfDraft=null;dragStart=null;subject=null;subjectSource='auto';}requestVisual()});row.append(select,inspect);field.append(label,row);root.append(field)});}
 function requestVisual(){
+  sfInvalidate();
   lastMode=effectiveMode();const id=String(val('role-visual'));visualId=id;$('crop').hidden=true;sceneInfo=null;ticket++;clearTimeout(sceneTimer);
   analyzing=!!id;refreshBeta();
   if(id){
@@ -402,9 +512,9 @@ function requestVisual(){
   }else{$('subject-note').textContent='Изображение не назначено.';refresh();}
 }
 function cross(){ $('cross').style.left=clampNum(val('focusX'),0,100)+'%';$('cross').style.top=clampNum(val('focusY'),0,100)+'%';drawSubject();}
-function drawSubject(){const b=$('subject-box'),c=$('core-box'),core=subjectSource==='ai'&&sceneAi?.core;c.hidden=!core;if(core){c.style.left=core.x*100+'%';c.style.top=core.y*100+'%';c.style.width=core.w*100+'%';c.style.height=core.h*100+'%';}if(!subject){b.hidden=true;return;}b.hidden=false;b.style.left=subject.x*100+'%';b.style.top=subject.y*100+'%';b.style.width=subject.w*100+'%';b.style.height=subject.h*100+'%';}
+function drawSubject(){sfUi();const b=$('subject-box'),c=$('core-box'),core=sfDraft&&sfEditing==='inner'?sfDraft:sfGetCore();c.hidden=!core;if(core){c.style.left=core.x*100+'%';c.style.top=core.y*100+'%';c.style.width=core.w*100+'%';c.style.height=core.h*100+'%';}if(sfDraft&&sfEditing==='outer'){b.hidden=false;for(const [k,v] of Object.entries({left:sfDraft.x,top:sfDraft.y,width:sfDraft.w,height:sfDraft.h}))b.style[k]=v*100+'%';return;}if(!subject){b.hidden=true;return;}b.hidden=false;b.style.left=subject.x*100+'%';b.style.top=subject.y*100+'%';b.style.width=subject.w*100+'%';b.style.height=subject.h*100+'%';}
 function subjectLabel(){$('subject-note').textContent=subject?(subjectSource==='user'?'Главный объект: задан вручную.':subjectSource==='saved'?'Главный объект: из сохранённых настроек.':subjectSource==='ai'?'Главный объект: определён AI'+(sceneAi?.label?' — «'+sceneAi.label+'»':'')+'.':'Главный объект: найден автоматически.'):'Объект не найден — используется точка фокуса.';if(sceneInfo?.edge)$('subject-note').textContent+=' Фон по краям ровный — в узких форматах он будет достраиваться.';aiStatus();}
-function setSubject(s,source){subject=s?{x:+s.x.toFixed(4),y:+s.y.toFixed(4),w:+s.w.toFixed(4),h:+s.h.toFixed(4)}:null;subjectSource=source;if(subject){$('focusX').value=Math.round((subject.x+subject.w/2)*100);$('focusY').value=Math.round((subject.y+subject.h/2)*100);if(editingKey&&!bool('variant-enabled'))renderVariantFields();}cross();subjectLabel();}
+function setSubject(s,source){sfInvalidate();if(source!=='user')sfCore=null;subject=s?{x:+s.x.toFixed(4),y:+s.y.toFixed(4),w:+s.w.toFixed(4),h:+s.h.toFixed(4)}:null;subjectSource=source;if(subject){$('focusX').value=Math.round((subject.x+subject.w/2)*100);$('focusY').value=Math.round((subject.y+subject.h/2)*100);if(editingKey&&!bool('variant-enabled'))renderVariantFields();}cross();subjectLabel();}
 // Scene analysis: pixels (RGBA, N×N) → luminance grid, shadow colour and the most salient region (main object).
 function sceneStats(px,N){
   const n=N*N,lum=new Float32Array(n),lin=new Float32Array(n),chroma=new Float32Array(n);
@@ -452,7 +562,34 @@ function sceneStats(px,N){
     const start=Math.min(subject.y,y/N);
     subject={...subject,y:start,h:subject.y+subject.h-start};
   }
-  return {luma:grid,busy,shade,edge,tint,subject};
+  // Distinguish a compact focus from the surrounding scene. Only tighten
+  // broad envelopes, and retain the larger region as a soft preference.
+  let core=null;
+  if(subject&&subject.w>.5){
+    const s=subject,median=pct(lum,.5),q=pct(chroma,.99);
+    if(median<.20&&q>Math.max(.14,1.65*pct(chroma,.95))){
+      const heat=blur(chroma.map(v=>Math.max(0,v-q*.68)),N,5);
+      let best=0,cx=0,cy=0;
+      for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){
+        if(x/N<s.x||x/N>s.x+s.w||y/N<s.y||y/N>s.y+s.h)continue;
+        const v=heat[y*N+x]*(1-.6*((x/N-.5)**2+(y/N-.5)**2));
+        if(v>best){best=v;cx=x/N;cy=y/N;}
+      }
+      if(best>.008){
+        const w=s.w*.59,h=s.h*.62;
+        const x=Math.max(s.x,Math.min(s.x+s.w-w,cx-w*.44)),y=Math.max(s.y,Math.min(s.y+s.h-h,cy-h*.57));
+        core={x,y,w,h};
+      }
+    }else if(s.w>.62&&s.w/s.h>1.18&&s.h<.75){
+      // A long scene often continues off one edge. Preserve headroom,
+      // favour the interior of the frame over peripheral detail.
+      const left=s.x<.08,right=s.x+s.w>.92;
+      const w=s.w*.72,h=s.h*.93;
+      core={x:s.x+(s.w-w)*(right&&!left?.24:left&&!right?.76:.5),y:s.y,w,h};
+    }
+  }
+  return {luma:grid,busy,shade,edge,tint,subject,core};
+
 }
 // A lit object in a dark scene whose edges are not one flat colour: everything clearly brighter than the shadows.
 function darkObject(px,N,lum,shade){
@@ -530,9 +667,10 @@ function renderVariantPicker(){
   editingKey=sizes.some(s=>s.join('x')===editingKey)?editingKey:(sizes[0]?.join('x')||'');root.value=editingKey;renderVariantFields();
 }
 function selectedOverrides(){stashVariant();const result={};for(const size of getSizes()){const key=size.join('x');if(variantOverrides[key])result[key]=variantOverrides[key];}return result;}
-function options(){return {protect:bool('protect'),autoInk:bool('autoInk'),checkRender:bool('checkRender'),enforceMinFont:bool('enforceMinFont'),variantOverrides:selectedOverrides(),preserveMaster:bool('preserveMaster'),visualMode:String(val('visualMode')),background:String(val('background')).slice(0,7),fit:String(val('fit')),focusX:Number(val('focusX')),focusY:Number(val('focusY')),zoom:Number(val('zoom')),minFont:Number(val('minFont')),visualSide:String(val('visualSide')),placement:String(val('placement')),fade:bool('fade'),trimLogo:bool('trimLogo'),outlineMissing:bool('outlineMissing'),aiPlan:String(val('aiPlan')),scrim:bool('scrim'),useAi:aiOn()&&subjectSource!=='user',aiScene:sceneAi,subjectManual:subjectSource==='user'&&!!subject,subject,luma:sceneInfo?.luma||null,busy:sceneInfo?.busy||null,tint:sceneInfo?.tint||null,shade:sceneInfo?.shade||null,edge:sceneInfo?.edge||null,imageFit:String(val('imageFit')),fillColor:String(val('fillColor')),extend:val('imageFit')!=='fill',platforms:[...activePlatforms],campaign:String(val('campaign')),alternates:alternates.map(a=>({id:a.id,subject:a.subject||null,luma:a.info?.luma||null,busy:a.info?.busy||null,tint:a.info?.tint||null,shade:a.info?.shade||null,edge:a.info?.edge||null,aiScene:a.ai||null}))};}
+function options(){return {framing:sfRead(),protect:bool('protect'),autoInk:bool('autoInk'),checkRender:bool('checkRender'),enforceMinFont:bool('enforceMinFont'),variantOverrides:selectedOverrides(),preserveMaster:bool('preserveMaster'),visualMode:String(val('visualMode')),background:String(val('background')).slice(0,7),fit:String(val('fit')),focusX:Number(val('focusX')),focusY:Number(val('focusY')),zoom:Number(val('zoom')),minFont:Number(val('minFont')),visualSide:String(val('visualSide')),placement:String(val('placement')),fade:bool('fade'),trimLogo:bool('trimLogo'),outlineMissing:bool('outlineMissing'),aiPlan:String(val('aiPlan')),scrim:bool('scrim'),useAi:aiOn()&&subjectSource!=='user',aiScene:sceneAi,subjectManual:subjectSource==='user'&&!!subject,subject,luma:sceneInfo?.luma||null,busy:sceneInfo?.busy||null,tint:sceneInfo?.tint||null,shade:sceneInfo?.shade||null,edge:sceneInfo?.edge||null,imageFit:String(val('imageFit')),fillColor:String(val('fillColor')),extend:val('imageFit')!=='fill',platforms:[...activePlatforms],campaign:String(val('campaign')),alternates:alternates.map(a=>({id:a.id,subject:a.subject||null,luma:a.info?.luma||null,busy:a.info?.busy||null,tint:a.info?.tint||null,shade:a.info?.shade||null,edge:a.info?.edge||null,aiScene:a.ai||null}))};}
 const defaults={protect:true,autoInk:true,checkRender:true,campaign:'',exportFormat:'platform',imageFit:'auto',fillColor:'edge',scrim:true,enforceMinFont:true,preserveMaster:false,visualMode:'auto',fit:'cover',focusX:50,focusY:50,zoom:100,minFont:12,visualSide:'auto',placement:'auto',fade:true,trimLogo:true,outlineMissing:true,aiPlan:''};
 function applySettings(saved){
+  sfLoad(saved?.options);
   alternates=[];variantOverrides=JSON.parse(JSON.stringify(saved?.options?.variantOverrides||{}));editingKey='';sizeSignature='!';
   const opts={...defaults,background:master.background,...(saved?.options||{})};if(saved?.options&&saved.options.imageFit===undefined)opts.imageFit=saved.options.extend===false?'fill':'auto';
   for(const [k,v]of Object.entries(opts)){const el=$(k);if(!el)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=String(v);}
@@ -579,22 +717,26 @@ $('background').addEventListener('input',()=>{$('fillColor').value='custom';});
 // "Fill the banner" treats the picture as a full-bleed background (unless "separate block" is chosen explicitly).
 function effectiveMode(){return ['fill','width','height'].includes(val('imageFit'))&&val('visualMode')!=='block'?'background':String(val('visualMode'));}
 let lastMode='';
-for(const id of ['visualMode','imageFit'])$(id).addEventListener('change',()=>{const mode=effectiveMode();if(mode===lastMode&&id==='imageFit')return;lastMode=mode;subject=null;subjectSource='auto';requestVisual();});
+for(const id of ['visualMode','imageFit'])$(id).addEventListener('change',()=>{const mode=effectiveMode();if(mode===lastMode&&id==='imageFit')return;lastMode=mode;sfCore=null;subject=null;subjectSource='auto';requestVisual();});
 $('capture').addEventListener('click',()=>readCurrent());
 $('capture-child').addEventListener('click',()=>readCurrent(true));
 const activeSizes=()=>platforms.filter(p=>activePlatforms.has(p.id)).flatMap(p=>p.sizes);
 $('all').addEventListener('click',()=>{selected=new Set(activeSizes().map(s=>s.join('x')));refresh()});$('none').addEventListener('click',()=>{selected.clear();refresh()});$('portrait').addEventListener('click',()=>{selected=new Set(activeSizes().filter(s=>s[1]>s[0]).map(s=>s.join('x')));refresh()});$('custom').addEventListener('input',refresh);
 const cropPoint=e=>{const box=$('visual-preview').getBoundingClientRect();return {x:clampNum((e.clientX-box.left)/Math.max(1,box.width),0,1),y:clampNum((e.clientY-box.top)/Math.max(1,box.height),0,1),px:e.clientX,py:e.clientY};};
 $('crop').addEventListener('mousedown',e=>{if(running)return;e.preventDefault();dragStart=cropPoint(e);$('crop').classList.add('drawing');});
-window.addEventListener('mousemove',e=>{if(!dragStart)return;const p=cropPoint(e);if(Math.abs(p.px-dragStart.px)+Math.abs(p.py-dragStart.py)<5)return;subject={x:Math.min(p.x,dragStart.x),y:Math.min(p.y,dragStart.y),w:Math.abs(p.x-dragStart.x),h:Math.abs(p.y-dragStart.y)};drawSubject();});
+window.addEventListener('mousemove',e=>{if(!dragStart)return;const p=cropPoint(e);if(Math.abs(p.px-dragStart.px)+Math.abs(p.py-dragStart.py)<5)return;sfDraft={x:Math.min(p.x,dragStart.x),y:Math.min(p.y,dragStart.y),w:Math.abs(p.x-dragStart.x),h:Math.abs(p.y-dragStart.y)};drawSubject();});
 window.addEventListener('mouseup',e=>{if(!dragStart)return;const p=cropPoint(e),moved=Math.abs(p.px-dragStart.px)+Math.abs(p.py-dragStart.py)>=5,start=dragStart;dragStart=null;$('crop').classList.remove('drawing');
-  if(moved){const w=Math.abs(p.x-start.x),h=Math.abs(p.y-start.y);if(w>=.03&&h>=.03)setSubject({x:Math.min(p.x,start.x),y:Math.min(p.y,start.y),w,h},'user');else setSubject(null,'user');}
-  // A click moves the object frame (or the focus point when there is none) to the clicked spot.
-  else if(subject)setSubject({...subject,x:clampNum(p.x-subject.w/2,0,1-subject.w),y:clampNum(p.y-subject.h/2,0,1-subject.h)},'user');
-  else{$('focusX').value=Math.round(p.x*100);$('focusY').value=Math.round(p.y*100);cross();if(editingKey&&!bool('variant-enabled'))renderVariantFields();}
+  sfDraft=null;
+  if(moved){const w=Math.abs(p.x-start.x),h=Math.abs(p.y-start.y);if(w>=.03&&h>=.03)sfSet({x:Math.min(p.x,start.x),y:Math.min(p.y,start.y),w,h});else drawSubject();}
+  else {
+    const rect=sfEditing==='inner'&&bool('sf-on')?sfGetCore():subject;
+    if(rect)sfSet({...rect,x:clampNum(p.x-rect.w/2,0,1-rect.w),y:clampNum(p.y-rect.h/2,0,1-rect.h)});
+    else{$('focusX').value=Math.round(p.x*100);$('focusY').value=Math.round(p.y*100);cross();}
+  }
   queueSave();});
 $('subject-auto').addEventListener('click',()=>{if(aiOn()&&sceneAi){applyAi();queueSave();}else if(sceneInfo){setSubject(sceneInfo.subject,'auto');aiStatus();queueSave();}else{subject=null;subjectSource='auto';drawSubject();requestVisual();}});
-['focusX','focusY'].forEach(k=>$(k).addEventListener('change',()=>{if(subject){const cx=clampNum(val('focusX'),0,100)/100,cy=clampNum(val('focusY'),0,100)/100;subject={...subject,x:clampNum(cx-subject.w/2,0,1-subject.w),y:clampNum(cy-subject.h/2,0,1-subject.h)};subjectSource='user';subjectLabel();}cross();}));
+for(const k of ['zoom','fit','imageFit','protect','preserveMaster'])$(k).addEventListener('change',sfUi);
+['focusX','focusY'].forEach(k=>$(k).addEventListener('change',()=>{if(subject){const cx=clampNum(val('focusX'),0,100)/100,cy=clampNum(val('focusY'),0,100)/100;const z=sfGetCore()||subject;sfCore={...z,x:clampNum(cx-z.w/2,0,1-z.w),y:clampNum(cy-z.h/2,0,1-z.h)};setSubject(bool('sf-on')?sfUnion(subject,sfCore):sfCore,'user');}cross();}));
 $('run').addEventListener('click',()=>{try{if(running||!master)return;const sizes=getSizes();if(!sizes.length)throw Error('Выберите размеры.');clearTimeout(saveTimer);running=true;refresh();withAi(()=>{setStatus('Подготовка слоёв и шрифтов…');post({type:'generate',masterId:master.id,roles:roles(),sizes,options:options()});})}catch(e){running=false;refresh();setStatus(e.message,'error')}});
 $('cancel').addEventListener('click',()=>{post({type:'cancel'});setStatus('Останавливаем после текущего формата…')});
 $('prompt').addEventListener('click',async()=>{try{if(!master)throw Error('Сначала выберите мастер.');const sizes=getSizes();const mapped=roles();const layers=Object.fromEntries(keys.map(k=>[k,master.candidates.find(c=>c.id===mapped[k])||null]));const task='Ты арт-директор. Помоги адаптировать приложенный мастер-баннер в разные размеры. Сохраняй тексты, логотипы и изображения. Плагин сам делает редактируемые фреймы и переносы. Ты можешь настроить кадрирование и баланс.\nМастер: '+JSON.stringify({name:master.name,width:master.width,height:master.height,layers})+'\nРазмеры: '+sizes.map(s=>s.join('x')).join(', ')+'\nТекущие параметры: '+JSON.stringify(options())+'\nВерни только JSON: {"version":1,"variants":[{"size":"1080x1920","focusX":50,"focusY":50,"zoom":100,"headlineScale":1,"visualSide":"right"}]}. Для size используй только указанные размеры. focusX/focusY: 0–100, точка главного объекта в исходном слое изображения. zoom: 100–500, масштаб относительно вписывания/заполнения. headlineScale: 0.6–1.4. visualSide: left или right, действует на горизонтали с отношением сторон от 1.55 до 4. Все параметры, кроме size, необязательны. Если изображения нет перед глазами, не выдумывай точку фокуса: оставь текущие значения. Никаких новых текстов, кода, ID или дополнительных ключей.';$('prompt-text').value=task;$('prompt-text').hidden=false;try{await navigator.clipboard.writeText(task);setStatus('Задание скопировано. Вставьте его в свой AI-чат и приложите мастер.')}catch(e){$('prompt-text').select();document.execCommand('copy');setStatus('Задание подготовлено. Скопируйте текст и вставьте в свой AI-чат.')}}catch(e){setStatus(e.message,'error')}});
@@ -633,7 +775,7 @@ function aiStatus(){const n=$('ai-note');if(!n)return;n.classList.toggle('error'
 function saveAiConfig(){clearTimeout(aiCfgTimer);aiCfgTimer=setTimeout(()=>post({type:'ai-config-save',config:aiCfg}),350);}
 function readAiFields(){aiCfg={enabled:bool('ai-enabled'),provider:String(val('ai-provider')),model:String(val('ai-model')).trim(),endpoint:String(val('ai-endpoint')).trim(),key:String(val('ai-key')).trim()};}
 for(const id of ['ai-enabled','ai-provider','ai-model','ai-endpoint','ai-key'])$(id).addEventListener(id==='ai-enabled'||id==='ai-provider'?'change':'input',()=>{const was=aiOn(),prov=aiCfg.provider;readAiFields();if(prov!==aiCfg.provider){aiCfg.model='';}aiError='';renderAiConfig();saveAiConfig();
-  if(id==='ai-enabled'){if(aiOn()&&sceneAi&&subjectSource!=='user')applyAi();else if(!aiOn()&&was&&subjectSource==='ai')setSubject(sceneInfo?.subject||null,'auto');queueSave();}});
+  if(id==='ai-enabled'){sfInvalidate();if(aiOn()&&sceneAi&&subjectSource!=='user')applyAi();else if(!aiOn()&&was&&subjectSource==='ai')setSubject(sceneInfo?.subject||null,'auto');queueSave();}});
 function applyAi(){if(!sceneAi)return;setSubject(sceneAi.subject,'ai');aiStatus();}
 // Main picture without an answer for its current image, and extra masters without one.
 function aiJobs(){if(!aiOn()||aiProvider().manual)return [];const jobs=[];if(visualId&&sceneHash&&!sceneAi&&subjectSource!=='user')jobs.push({key:visualId,hash:sceneHash});for(const a of alternates)if(a.hash&&!a.ai)jobs.push({key:a.id,hash:a.hash,alt:a});return jobs;}
@@ -743,6 +885,7 @@ function altDeadline(){
 }
 $('review-content').onclick=()=>showTab('content');
 function refreshBeta(){
+  sfUi();
   const summary=$('role-summary');
   if(master&&$('role-headline')){
     const found=keys.filter(k=>val('role-'+k)).map(k=>labels[k]);
@@ -774,7 +917,7 @@ function quickChoose(sizes){
   refresh();queueSave();showTab('formats');
   setStatus('Выбрано '+getSizes().length+' размеров. Площадки не менялись. Можно создать набор.');
 }
-$('beta-six').onclick=()=>quickChoose([[1080,1920],[1080,1080],[600,500],[300,250],[160,600],[728,90]]);
+$('beta-six').onclick=()=>quickChoose([[1080,1920],[1080,1350],[1080,1080],[1920,1080],[160,600],[728,90]]);
 $('beta-all').onclick=()=>quickChoose(presets);
 $('beta-go').onclick=()=>{
   if(!master||running||analyzing)return;
@@ -796,11 +939,11 @@ $('qa-download').onclick=()=>{
   const lines=[['Сборка','Мастер','Размер','Статус','Режим','Композиция','Проверено схем','Допустимо','Видно, %','Перекрыто, %','Коррекция','Контраст по ролям','Шрифты, px','Замечания']];
   for(const r of qaRows){
     const q=r.qa||{}, values=q.readings||[];
-    lines.push([r.build||'2.0.0-alpha.1',q.source||master?.name||'',r.w+'×'+r.h,r.status,q.mode,q.layout,q.tried,q.available,q.visible,q.overlap,(q.adjustments||[]).join(' / '),
+    lines.push([r.build||'2.1.0-alpha.1',q.source||master?.name||'',r.w+'×'+r.h,r.status,q.mode,q.layout,q.tried,q.available,q.visible,q.overlap,(q.adjustments||[]).join(' / '),
       values.map(x=>x.role+' '+(x.ratio?x.ratio+':1':'н/д')+' (цель '+x.target+')').join(' / '),
       values.filter(x=>x.px).map(x=>x.role+' '+x.px).join(' / '),r.issues.map(x=>x.code+' — '+x.text).join(' / ')]);
   }
-  download('Banner-Generator-2.0-results.csv',new TextEncoder().encode('\uFEFF'+lines.map(a=>a.map(col).join(';')).join('\r\n')),'text/csv;charset=utf-8');
+  download('Banner-Generator-2.1-results.csv',new TextEncoder().encode('\uFEFF'+lines.map(a=>a.map(col).join(';')).join('\r\n')),'text/csv;charset=utf-8');
 };
 
 window.addEventListener('message',e=>{const m=e.data?.pluginMessage;if(!m||typeof m.type!=='string'||m.bridge!==bridge)return;
@@ -815,6 +958,7 @@ window.addEventListener('message',e=>{const m=e.data?.pluginMessage;if(!m||typeo
    catch(err){finishCapture();master=null;restoring=false;captureNote('Не удалось показать мастер. '+err.message,'error');setStatus('Ошибка загрузки мастера · '+err.message,'error');refresh();}
    return;
  }
+ if(m.type==='sf-cards'){sfRender(m);if(!m.cancelled)setTimeout(queueSave,100);setStatus(m.cancelled?'Предпросмотр отменён.':'Предпросмотр готов на вкладке «Генерация».');return;}
  if(m.type==='qa-pixels'){inspectOutput(m);return;}
  if(m.type==='preview-failed'&&m.ticket===ticket){clearTimeout(sceneTimer);analyzing=false;refresh();setStatus(m.text,'error');return;}
  if(m.type==='presets'){platforms=m.platforms||[{id:'own',name:'Размеры',slug:'own',format:'png',maxKB:null,sizes:m.sizes,note:''}];presets=[...new Map(platforms.flatMap(p=>p.sizes).map(z=>[z.join('x'),z])).values()];activePlatforms=new Set(platforms.some(p=>p.id==='own')?['own']:[]);selected=new Set((platforms.find(p=>p.id==='own')||platforms[0]).sizes.map(z=>z.join('x')));renderPresets()}
@@ -842,9 +986,9 @@ window.addEventListener('message',e=>{const m=e.data?.pluginMessage;if(!m||typeo
  if(m.type==='reset-done'&&master?.id===m.masterId){$('save-status').textContent='Настройки сброшены: роли определены заново, форматы и параметры — по умолчанию.';setStatus('Настройки мастера сброшены. Подключение AI не менялось.','success');}
  if(m.type==='saved'&&master?.id===m.masterId)$('save-status').textContent='Настройки сохранены в мастере.';
  if(m.type==='save-error'&&master?.id===m.masterId)$('save-status').textContent='Не удалось сохранить: '+m.text;
- if(m.type==='status')setStatus(m.text);if(m.type==='error'){if(pending){finishCapture();captureNote(m.text,'error');}setStatus(m.text,'error');running=false;exportJob=null;refresh()}
+ if(m.type==='status')setStatus(m.text);if(m.type==='error'){if(sfWaiting){sfWaiting=false;$('sf-message').textContent=m.text;}if(pending){finishCapture();captureNote(m.text,'error');}setStatus(m.text,'error');running=false;exportJob=null;refresh()}
  if(m.type==='busy'){running=m.value;$('cancel').style.display=running?'block':'none';refresh()}
- if(m.type==='progress')setStatus('Создано '+m.done+' из '+m.total+'…');
+ if(m.type==='progress')setStatus((sfWaiting?'Предпросмотр · ':'Создано ')+m.done+' из '+m.total+'…');
  if(m.type==='stored-report'){
    qaRows=m.results||[];qaCount={passed:0,warning:0,failed:0};
    for(const r of qaRows)qaCount[r.status]++;
