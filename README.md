@@ -2,7 +2,7 @@
 
 Плагин для Figma Desktop собирает набор рекламных баннеров из одного мастера со слоями. Размеры на холсте идут от крупных к мелким. Тестовая версия **2.2.0-alpha.1** устанавливается отдельно от Banner Adapt.
 
-**[Скачать ZIP 2.2 Adaptive](https://github.com/Alex-Lya-Min/FBRP/raw/develop/archives/Banner-Generator-2.2-Adaptive.zip)** · [Подробная инструкция](README.txt) · [История версий](CHANGELOG.md) · [Планы](ROADMAP.md)
+**[Скачать ZIP 2.2 Adaptive](https://github.com/Alex-Lya-Min/FBRP/releases/download/v2.2.0-alpha.1/Banner-Generator-2.2-Adaptive.zip)** · [Подробная инструкция](README.txt) · [История версий](CHANGELOG.md) · [Планы](ROADMAP.md)
 
 ## Установка и первый запуск
 
@@ -18,6 +18,8 @@ Smart Framing выбирает масштаб по рамкам объекта �
 
 В [архиве](archives/) лежат исходные ZIP трёх тестовых версий. Распакуйте нужный ZIP в отдельную папку и подключите его через меню Development. Для [Banner Adapt 1.17](https://github.com/Alex-Lya-Min/FBRP/archive/eb49a4f686c26049644aeac2c795a1a6535b459c.zip) импортируйте манифест в корне распакованного архива. В панели этой версии осталась старая надпись 1.15.
 
+[Все теги](https://github.com/Alex-Lya-Min/FBRP/tags) · [Релиз 2.2](https://github.com/Alex-Lya-Min/FBRP/releases/tag/v2.2.0-alpha.1) · [Автоматические проверки](https://github.com/Alex-Lya-Min/FBRP/actions)
+
 ## Ветки и выпуск
 
 - `main` хранит рабочую версию. Изменения попадают туда через Pull Request после ручной проверки и решения владельца о выпуске.
@@ -32,5 +34,7 @@ Smart Framing выбирает масштаб по рамкам объекта �
 node --test tests/*.test.cjs
 python3 scripts/package.py
 ```
+
+GitHub Actions выполняет эти проверки при изменениях в develop, main и feature/*, а также в Pull Request в develop или main. Артефакт Banner-Generator содержит ZIP плагина. Для установки опубликованной версии используйте ссылку в начале страницы.
 
 Команды проверяют запуск, выделение, сортировку, сетку и выбор профиля. ZIP с пятью файлами появится в `dist/`. Ручная проверка в Figma остаётся частью выпуска. Для сравнения архивов используйте [контрольные суммы](archives/SHA256SUMS).
