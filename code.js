@@ -117,7 +117,7 @@ const ROLE_NAMES = {
 };
 const DATA_NS = 'BannerGenerator22',
   PREVIOUS_NS = 'BannerAdaptLocalV1',
-  BUILD = '2.2.0-alpha.1';
+  BUILD = '2.2.0-alpha.2';
 const AUTHOR_URL = 'https://alexlyamin.framer.website/ru-home';
 let masterId = '',
   busy = false,

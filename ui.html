@@ -159,7 +159,7 @@ input[type=checkbox]:disabled{opacity:.4;cursor:not-allowed}
 try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),clear:()=>m.clear(),key:i=>Array.from(m.keys())[i]??null,get length(){return m.size}},configurable:true})}
 </script></head><body><div id="plugin-root">
 <header>
-<div class="row between"><h1>Banner Generator</h1><span class="tag" id="tag">2.2 α · Adaptive</span></div>
+<div class="row between"><h1>Banner Generator</h1><span class="tag" id="tag">2.2 α2 · Adaptive</span></div>
 <p class="muted">Крупность объекта и кадрирование по форматам</p>
 <nav class="tabs" role="tablist" aria-label="Шаги работы"><button type="button" class="tab active" role="tab" id="tabbtn-master" data-tab="master" aria-selected="true" aria-controls="tab-master"><span class="step">01</span>Мастер</button><button type="button" class="tab" role="tab" id="tabbtn-content" data-tab="content" aria-selected="false" aria-controls="tab-content"><span class="step">02</span>Контент</button><button type="button" class="tab" role="tab" id="tabbtn-formats" data-tab="formats" aria-selected="false" aria-controls="tab-formats"><span class="step">03</span>Форматы</button><button type="button" class="tab" role="tab" id="tabbtn-look" data-tab="look" aria-selected="false" aria-controls="tab-look"><span class="step">04</span>Генерация</button><button type="button" class="tab" role="tab" id="tabbtn-result" data-tab="result" aria-selected="false" aria-controls="tab-result"><span class="step">05</span>Результат</button></nav>
 </header>
@@ -174,7 +174,7 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 <p id="save-status" class="tiny muted">Настройки сохраняются для каждого мастера.</p><div class="row"><button id="save-settings" disabled>Сохранить настройки</button><button id="reset-settings" disabled title="Вернуть роли, форматы и параметры к исходным">Сбросить настройки</button></div>
 <div id="preflight" hidden></div><button id="review-content" type="button" style="width:100%;margin-top:10px">Проверить контент →</button>
 <button id="sf-jump" type="button" style="width:100%;margin-top:8px;color:var(--lime)">Настроить кадр и посмотреть 6 форматов →</button><div class="quick"><button id="beta-go" type="button" disabled>Проба 970×250</button><button type="button" id="beta-six" disabled>Выбрать 6 тестовых</button><button type="button" id="beta-all" disabled>Все 40 размеров</button></div>
-<p class="tiny muted">Повторная проба заменит предыдущую. Выбор 6 или 40 размеров заменит список, включая свои размеры. Площадки сохранятся.</p>
+<p class="tiny muted">Повторная проба заменит предыдущую. Выбор 6 тестовых заменит список размеров. «Все» включит все площадки и сохранит размеры, введённые вручную.</p>
 <img id="master-preview"  class="preview" hidden alt="Мастер-баннер">
 <div class="field-title">Дополнительные мастера</div>
 <p class="tiny muted">Сделайте вручную, например, горизонтальный мастер 1706×184 или 1200×628. Каждый формат собирается из мастера с самыми близкими пропорциями. Роли слоёв в нём определяются автоматически или берутся из его сохранённых настроек.</p>
@@ -190,8 +190,14 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 </div>
 <div class="panel" role="tabpanel" id="tab-formats" aria-labelledby="tabbtn-formats" hidden>
 <details class="section" open><summary>Форматы <span class="muted" id="count">25</span></summary>
-<div class="row"><button id="all">Все</button><button id="none">Снять</button><button id="portrait">Вертикальные</button></div>
-<p class="tiny muted">Отметьте площадки — их размеры добавятся в набор, а при экспорте файлы получат нужный формат, вес и имя. Требования площадок сверены 14.10.2026.</p>
+<div class="quick" id="format-actions">
+<button type="button" id="all">Все</button>
+<button type="button" id="ads-only">Только реклама</button>
+<button type="button" id="portrait" title="Вертикальные форматы отмеченных площадок">Вертикальные</button>
+<button type="button" id="none" title="Снять выбор площадок и стандартных размеров">Снять</button>
+</div>
+<p class="tiny" id="format-summary" role="status"></p>
+<p class="tiny muted">Общие размеры создаются один раз. При экспорте каждая отмеченная площадка получит свой файл. Размеры, введённые вручную, сохраняются.</p>
 <p class="tiny muted" id="size-order">На холсте баннеры идут от большей площади к меньшей, слева направо и сверху вниз. При равной площади первым идёт более широкий.</p>
 <div id="presets"></div>
 <div class="field"><label>Свои размеры, по одному в строке</label><textarea rows="3" id="custom" placeholder="800x1200&#10;1600x400"></textarea></div>
@@ -344,7 +350,7 @@ function readCurrent(asChild=false,boot=false){
   const retry=!connected;
   captureTimer=setTimeout(()=>{
     finishCapture();
-    const text=connected?'Нет ответа на запрос выделения. Выберите один фрейм и повторите.':'Нет связи с Figma. Закройте плагин и откройте Banner Generator 2.2 Adaptive из новой папки.';
+    const text=connected?'Нет ответа на запрос выделения. Выберите один фрейм и повторите.':'Нет связи с Figma. Закройте плагин и откройте Banner Generator 2.2 Adaptive α2 из новой папки.';
     captureNote(text,'error');setStatus(text,'error');refresh();
   },9000);
   post(retry?{type:'ready'}:{type:'capture',useSelected:asChild,id:asChild?linkedId:''});
@@ -496,7 +502,16 @@ document.querySelector('main').addEventListener('input',e=>{if(!['sf-group','bat
 function setStatus(text,kind=''){ $('status').textContent=text;$('status').className='status '+kind; }
 function largestFirst(a,b){return b[0]*b[1]-a[0]*a[1]||b[0]-a[0];}
 function getSizes(){let sizes=presets.filter(s=>selected.has(s.join('x')));const raw=String(val('custom')).trim();if(raw){for(const line of raw.split(/[\n;,]+/)){if(!line.trim())continue;const match=line.trim().match(/^(\d+)\s*[xх×*]\s*(\d+)$/i);if(!match)throw Error('Размер «'+line+'»: используйте запись 800x1200.');sizes.push([+match[1],+match[2]])}}const unique=[...new Map(sizes.map(s=>[s.join('x'),s])).values()];if(unique.length>60)throw Error('Максимум 60 форматов за запуск.');if(unique.some(s=>s.some(v=>v<32||v>6000)))throw Error('Каждая сторона: от 32 до 6000 px.');return unique.sort(largestFirst);}
-function refresh(){let sizeCount=0,valid=true;try{sizeCount=getSizes().length}catch(e){valid=false;setStatus(e.message,'error')}$('count').textContent=sizeCount;$('run').textContent='Сгенерировать · '+sizeCount;disable($('run'),!master||!valid||!sizeCount||running);disable($('capture'),running);disable($('save-settings'),!master||!valid||!sizeCount||running);disable($('reset-settings'),!master||running);disable($('update'),!master||!valid||!sizeCount||running||!val('batch-select')||!bool('confirm-update'));disable($('refresh-batches'),!master||running);disable($('add-alt'),!master||running||alternates.length>=3);updateExportUi();for(const el of document.querySelectorAll('.pack-toggle'))el.disabled=running;renderAlternates();for(const el of document.querySelectorAll('main input, main select, main textarea'))el.disabled=running;for(const el of document.querySelectorAll('.preset')){el.classList.toggle('active',selected.has(el.dataset.size));el.setAttribute('aria-pressed',selected.has(el.dataset.size)?'true':'false');el.disabled=running;}renderVariantPicker();disable($('trial'),!master||!valid||!sizeCount||running);disable($('variant-enabled'),running||!editingKey);for(const k of variantFields)disable($('variant-'+k),running||!editingKey||!bool('variant-enabled'));aiStatus();refreshBeta();}
+function refreshFormats(sizes){
+  for(const el of document.querySelectorAll('.pack-toggle'))el.checked=activePlatforms.has(el.id.slice(5));
+  for(const btn of document.querySelectorAll('#format-actions button'))disable(btn,running||!platforms.length);
+  $('beta-all').textContent='Все '+presets.length+' размеров';
+  const files=sizes.reduce((sum,z)=>sum+fileTargets(...z).length,0);
+  $('format-summary').textContent='Групп: '+activePlatforms.size+' из '+platforms.length+' · Размеров: '+sizes.length+' · Файлов при полном экспорте: '+files;
+}
+function refresh(){let sizes=[],valid=true;try{sizes=getSizes()}catch(e){valid=false;setStatus(e.message,'error')}
+  const sizeCount=sizes.length;
+  refreshFormats(sizes);$('count').textContent=sizeCount;$('run').textContent='Сгенерировать · '+sizeCount;disable($('run'),!master||!valid||!sizeCount||running);disable($('capture'),running);disable($('save-settings'),!master||!valid||!sizeCount||running);disable($('reset-settings'),!master||running);disable($('update'),!master||!valid||!sizeCount||running||!val('batch-select')||!bool('confirm-update'));disable($('refresh-batches'),!master||running);disable($('add-alt'),!master||running||alternates.length>=3);updateExportUi();renderAlternates();for(const el of document.querySelectorAll('main input, main select, main textarea'))el.disabled=running;for(const el of document.querySelectorAll('.preset')){el.classList.toggle('active',selected.has(el.dataset.size));el.setAttribute('aria-pressed',selected.has(el.dataset.size)?'true':'false');el.disabled=running;}renderVariantPicker();disable($('trial'),!master||!valid||!sizeCount||running);disable($('variant-enabled'),running||!editingKey);for(const k of variantFields)disable($('variant-'+k),running||!editingKey||!bool('variant-enabled'));aiStatus();refreshBeta();}
 function aspectLabel(w,h){const r=w/h;return r>=1.55?'горизонтальный':r>.88?'квадратный':'вертикальный';}
 // Which master each selected format will be built from (closest proportions; ties stay with the main master).
 function sourceCounts(){let sizes=[];try{sizes=getSizes()}catch(_e){}const all=[{id:master?.id,width:master?.width,height:master?.height},...alternates],count={};
@@ -708,7 +723,8 @@ function applySettings(saved){
     $('role-'+k).value=value;
   }
   if(val('role-logo')&&val('role-logo')===val('role-visual'))$('role-visual').value=master.roles.visual===val('role-logo')?'':master.roles.visual||'';
-  activePlatforms=new Set(Array.isArray(saved?.options?.platforms)?saved.options.platforms:['own']);for(const el of document.querySelectorAll('.pack-toggle'))el.checked=activePlatforms.has(el.id.slice(5));
+  const enabled=Array.isArray(saved?.options?.platforms)?saved.options.platforms:['own'];
+  activePlatforms=new Set(platforms.filter(p=>enabled.includes(p.id)).map(p=>p.id));
   subject=saved?.options?.subject||null;subjectSource=subject?'saved':'auto';savedAi=saved?.options?.aiScene||null;sceneAi=null;sceneHash='';
   if(subject&&saved?.options?.subjectManual)subjectSource='user';else if(subject&&savedAi&&sameBox(subject,savedAi.subject))subjectSource='ai';
   cross();refresh();
@@ -738,7 +754,7 @@ for(const k of variantFields)$('variant-'+k).addEventListener('input',()=>{try{s
 $('trial').addEventListener('click',()=>{try{if(running||!master||!editingKey)return;const opts=options(),sizes=getSizes(),aiNeeded=needsAi();clearTimeout(saveTimer);running=true;refresh();const key=editingKey;withAi(()=>{setStatus('Готовим пробный ресайз…');post({type:'trial',masterId:master.id,trialSize:key.split('x').map(Number),roles:roles(),sizes,options:aiNeeded?options():opts});});}catch(e){running=false;refresh();setStatus(e.message,'error');}});
 document.querySelector('main').addEventListener('input',e=>{if(!['batch-select','confirm-update','variant-size','export-reviewed','qa-filter'].includes(e.target.id)&&!e.target.id.startsWith('ai-'))queueSave();});
 document.querySelector('main').addEventListener('change',e=>{if(!['batch-select','confirm-update','variant-size','export-reviewed','qa-filter'].includes(e.target.id)&&!e.target.id.startsWith('ai-'))queueSave();});
-document.querySelector('main').addEventListener('click',e=>{if(e.target.closest('.preset')||['all','none','portrait','crop','visual-preview'].includes(e.target.id))queueSave();});
+document.querySelector('main').addEventListener('click',e=>{if(e.target.closest('.preset')||['crop','visual-preview'].includes(e.target.id))queueSave();});
 $('update').addEventListener('click',()=>{try{if(running||!master||!val('batch-select')||!bool('confirm-update'))return;clearTimeout(saveTimer);const sizes=getSizes();running=true;refresh();const batchId=val('batch-select');withAi(()=>{setStatus('Готовим обновление. Прежний набор пока не меняется…');post({type:'update',masterId:master.id,batchId,confirmed:true,roles:roles(),sizes,options:options()});});}catch(e){running=false;refresh();setStatus(e.message,'error');}});
 for(const k of ['focusX','focusY','zoom','visualSide'])for(const event of ['input','change'])$(k).addEventListener(event,()=>{if(editingKey&&!bool('variant-enabled'))renderVariantFields();});
 $('background').addEventListener('input',()=>{$('fillColor').value='custom';});
@@ -748,8 +764,25 @@ let lastMode='';
 for(const id of ['visualMode','imageFit'])$(id).addEventListener('change',()=>{const mode=effectiveMode();if(mode===lastMode&&id==='imageFit')return;lastMode=mode;sfCore=null;subject=null;subjectSource='auto';requestVisual();});
 $('capture').addEventListener('click',()=>readCurrent());
 $('capture-child').addEventListener('click',()=>readCurrent(true));
-const activeSizes=()=>platforms.filter(p=>activePlatforms.has(p.id)).flatMap(p=>p.sizes);
-$('all').addEventListener('click',()=>{selected=new Set(activeSizes().map(s=>s.join('x')));refresh()});$('none').addEventListener('click',()=>{selected.clear();refresh()});$('portrait').addEventListener('click',()=>{selected=new Set(activeSizes().filter(s=>s[1]>s[0]).map(s=>s.join('x')));refresh()});$('custom').addEventListener('input',refresh);
+// A size may belong to several export targets. Keep the two sets in sync
+// for bulk actions, while getSizes() adds any manually entered sizes.
+function chooseFormats(mode){
+  if(running||!platforms.length)return;
+  try{stashVariant();}catch(e){setStatus(e.message,'error');return;}
+  let groups=platforms;
+  if(mode==='none')groups=[];
+  if(mode==='ads-only')groups=platforms.filter(p=>p.id!=='own');
+  if(mode==='portrait'&&activePlatforms.size)groups=platforms.filter(p=>activePlatforms.has(p.id));
+  activePlatforms=new Set(groups.map(p=>p.id));
+  const sizes=groups.flatMap(p=>p.sizes);
+  selected=new Set(sizes.filter(([w,h])=>mode!=='portrait'||h>w).map(z=>z.join('x')));
+  refresh();
+  queueSave();
+}
+for(const btn of document.querySelectorAll('#format-actions button')){
+  btn.addEventListener('click',()=>chooseFormats(btn.id));
+}
+$('custom').addEventListener('input',refresh);
 const cropPoint=e=>{const box=$('visual-preview').getBoundingClientRect();return {x:clampNum((e.clientX-box.left)/Math.max(1,box.width),0,1),y:clampNum((e.clientY-box.top)/Math.max(1,box.height),0,1),px:e.clientX,py:e.clientY};};
 $('crop').addEventListener('mousedown',e=>{if(running)return;e.preventDefault();dragStart=cropPoint(e);$('crop').classList.add('drawing');});
 window.addEventListener('mousemove',e=>{if(!dragStart)return;const p=cropPoint(e);if(Math.abs(p.px-dragStart.px)+Math.abs(p.py-dragStart.py)<5)return;sfDraft={x:Math.min(p.x,dragStart.x),y:Math.min(p.y,dragStart.y),w:Math.abs(p.x-dragStart.x),h:Math.abs(p.y-dragStart.y)};drawSubject();});
@@ -946,7 +979,11 @@ function quickChoose(sizes){
   setStatus('Выбрано '+getSizes().length+' размеров. Площадки не менялись. Можно создать набор.');
 }
 $('beta-six').onclick=()=>quickChoose([[1080,1920],[1080,1350],[1080,1080],[1920,1080],[160,600],[728,90]]);
-$('beta-all').onclick=()=>quickChoose(presets);
+$('beta-all').onclick=()=>{
+  if(!master||running||analyzing)return;
+  chooseFormats('all');
+  showTab('formats');
+};
 $('beta-go').onclick=()=>{
   if(!master||running||analyzing)return;
   try{
@@ -967,7 +1004,7 @@ $('qa-download').onclick=()=>{
   const lines=[['Сборка','Мастер','Размер','Статус','Режим','Композиция','Проверено схем','Допустимо','Объект в кадре, %','Покрытие фото, %','Перекрыто, %','Коррекция','Контраст по ролям','Шрифты, px','Замечания']];
   for(const r of qaRows){
     const q=r.qa||{}, values=q.readings||[];
-    lines.push([r.build||'2.2.0-alpha.1',q.source||master?.name||'',r.w+'×'+r.h,r.status,q.mode,q.layout,q.tried,q.available,q.visible,q.coverage,q.overlap,(q.adjustments||[]).join(' / '),
+    lines.push([r.build||'2.2.0-alpha.2',q.source||master?.name||'',r.w+'×'+r.h,r.status,q.mode,q.layout,q.tried,q.available,q.visible,q.coverage,q.overlap,(q.adjustments||[]).join(' / '),
       values.map(x=>x.role+' '+(x.ratio?x.ratio+':1':'н/д')+' (цель '+x.target+')').join(' / '),
       values.filter(x=>x.px).map(x=>x.role+' '+x.px).join(' / '),r.issues.map(x=>x.code+' — '+x.text).join(' / ')]);
   }

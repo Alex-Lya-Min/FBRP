@@ -62,7 +62,7 @@ function platformRules(ids:string[]|undefined,w:number,h:number){
 }
 const ROLE_KEYS: Role[] = ['logo','headline','date','body','cta','mark','visual'];
 const ROLE_NAMES = {mark:'Маркировка',logo:'Логотип',headline:'Заголовок',date:'Дата / надпись',body:'Дополнительный текст',cta:'Кнопка',visual:'Изображение'};
-const DATA_NS='BannerGenerator22',PREVIOUS_NS='BannerAdaptLocalV1',BUILD='2.2.0-alpha.1';
+const DATA_NS='BannerGenerator22',PREVIOUS_NS='BannerAdaptLocalV1',BUILD='2.2.0-alpha.2';
 const AUTHOR_URL='https://alexlyamin.framer.website/ru-home';
 let masterId = '', busy = false, cancelled = false;
 const cloneData = <T>(value:T):T => JSON.parse(JSON.stringify(value));
