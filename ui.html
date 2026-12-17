@@ -148,19 +148,34 @@ input[type=checkbox]:disabled{opacity:.4;cursor:not-allowed}
 #sf-controls button{font-size:11px;padding:8px 6px}#sf-preview{color:var(--lime);border-color:#657d3d}#sf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#sf-grid button{padding:4px;overflow:hidden}
 #sf-grid img{display:block;width:100%;height:100px;object-fit:contain;margin-bottom:4px}#sf-large img{display:block;max-height:350px;max-width:100%;margin:12px auto}#sf-large p{font-size:11px;color:#c6cbd3}
 #core-box{border:2px solid #ff69ac}#cross{display:none}#sf-jump{white-space:normal}#sf-head [hidden],#sf-controls[hidden]{display:none!important}
+#compare-row{display:flex;gap:6px;align-items:center;margin:10px 0}
+#compare-row button{font-size:11px;padding:8px 10px}
+#compare,#apply-layout{border-color:#657d3d;color:var(--lime)}
+#compare-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#compare-grid button{font:inherit;font-size:10px;padding:5px 3px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+#compare-grid button[aria-pressed=true]{border-color:var(--lime);color:var(--lime);background:#12180c}
+#compare-grid img{display:block;width:100%;height:88px;object-fit:contain;margin-bottom:7px}
+#compare-large{width:100%;height:auto;max-height:300px;object-fit:contain;display:block;margin:10px 0}
+#compare-detail{background:var(--bg2);border:1px solid var(--line);margin:7px 0;padding:9px}
+#compare-detail button{width:100%}
+#format-library{margin:12px 0 4px;border:1px solid var(--line);padding:10px;background:var(--bg2)}
+#format-library .row{margin-top:8px}#format-library .row>:first-child{min-width:0;flex:1}
+#format-library button{font-size:11px;padding:7px 9px}
+#layout-state{overflow-wrap:anywhere}
+#pins{margin:10px 0}
 </style><script>
 (function(){
  if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...args){this.textContent='';this.append(...args)};
  const alertUI=text=>{const el=document.getElementById('capture-note');if(el){el.textContent=text;el.className='tiny error'}const info=document.getElementById('status');if(info)info.textContent=text};
- addEventListener('error',e=>{if(e.message)alertUI('Ошибка панели 2.2, строка '+e.lineno+' · '+String(e.message).slice(0,120));});
- addEventListener('unhandledrejection',e=>alertUI('Ошибка панели 2.2 · '+String(e.reason?.message||'Проверьте настройки').slice(0,120)));
+ addEventListener('error',e=>{if(e.message)alertUI('Ошибка панели 2.3, строка '+e.lineno+' · '+String(e.message).slice(0,120));});
+ addEventListener('unhandledrejection',e=>alertUI('Ошибка панели 2.3 · '+String(e.reason?.message||'Проверьте настройки').slice(0,120)));
 })();
 
 try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),clear:()=>m.clear(),key:i=>Array.from(m.keys())[i]??null,get length(){return m.size}},configurable:true})}
 </script></head><body><div id="plugin-root">
 <header>
-<div class="row between"><h1>Banner Generator</h1><span class="tag" id="tag">2.2 α2 · Adaptive</span></div>
-<p class="muted">Крупность объекта и кадрирование по форматам</p>
+<div class="row between"><h1>Banner Generator</h1><span class="tag" id="tag">2.3 α1 · Studio</span></div>
+<p class="muted">Композиция и кадрирование для каждого формата</p>
 <nav class="tabs" role="tablist" aria-label="Шаги работы"><button type="button" class="tab active" role="tab" id="tabbtn-master" data-tab="master" aria-selected="true" aria-controls="tab-master"><span class="step">01</span>Мастер</button><button type="button" class="tab" role="tab" id="tabbtn-content" data-tab="content" aria-selected="false" aria-controls="tab-content"><span class="step">02</span>Контент</button><button type="button" class="tab" role="tab" id="tabbtn-formats" data-tab="formats" aria-selected="false" aria-controls="tab-formats"><span class="step">03</span>Форматы</button><button type="button" class="tab" role="tab" id="tabbtn-look" data-tab="look" aria-selected="false" aria-controls="tab-look"><span class="step">04</span>Генерация</button><button type="button" class="tab" role="tab" id="tabbtn-result" data-tab="result" aria-selected="false" aria-controls="tab-result"><span class="step">05</span>Результат</button></nav>
 </header>
 <main>
@@ -198,13 +213,23 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 </div>
 <p class="tiny" id="format-summary" role="status"></p>
 <p class="tiny muted">Общие размеры создаются один раз. При экспорте каждая отмеченная площадка получит свой файл. Размеры, введённые вручную, сохраняются.</p>
+<button id="compare-jump" type="button" style="width:100%;color:var(--lime)">Сравнить композиции для одного размера ↓</button>
 <p class="tiny muted" id="size-order">На холсте баннеры идут от большей площади к меньшей, слева направо и сверху вниз. При равной площади первым идёт более широкий.</p>
+<details id="format-library"><summary>Мои наборы форматов</summary>
+<p class="tiny muted">Сохраняются размеры и площадки. Можно использовать на других мастерах в этой установке плагина.</p>
+<div class="row"><select id="library-list" aria-label="Сохранённые наборы"></select><button id="library-load" type="button">Применить</button><button type="button" id="library-remove">Удалить</button></div>
+<div class="row"><input id="library-name" type="text" aria-label="Название набора" maxlength="60" placeholder="Например, Медийная РК"><button id="library-save" type="button">Сохранить набор</button></div>
+<p class="tiny muted" id="library-status" role="status"></p></details>
 <div id="presets"></div>
 <div class="field"><label>Свои размеры, по одному в строке</label><textarea rows="3" id="custom" placeholder="800x1200&#10;1600x400"></textarea></div>
 <div class="switchrow"><label for="preserveMaster">Режим сравнения · адаптация мастера</label><input type="checkbox" class="toggle" id="preserveMaster"></div><p class="tiny muted">По умолчанию плагин собирает макет заново под каждый размер. Включите этот режим для сравнения с прежней адаптацией и пропорциональной копией.</p>
 <p class="tiny muted">До 60 размеров за запуск. От 32 до 6000 px.</p></details>
-<details class="section" id="variant-section" open><summary>Настроить и проверить один размер</summary>
+<details class="section" id="variant-section" open><summary>Сравнить композиции и настроить размер</summary>
 <div class="field"><label for="variant-size">Формат из выбранного набора</label><select id="variant-size"></select></div>
+<div id="compare-row"><button type="button" id="compare" disabled>Сравнить до 3 вариантов</button><button type="button" id="auto-layout" hidden>Вернуть авто</button></div>
+<p class="tiny" id="layout-state" role="status"></p>
+<div id="compare-grid"></div>
+<div id="compare-detail" hidden><img alt="Выбранная композиция" id="compare-large"><p class="tiny" id="compare-info"></p><button id="apply-layout" type="button">Применить к размеру</button></div>
 <div class="switchrow"><label for="variant-enabled">Индивидуальные настройки этого формата</label><input type="checkbox" class="toggle" id="variant-enabled"></div>
 <p class="tiny muted">Включение использует адаптивную раскладку даже при пропорциях мастера. Настройки этого формата имеют приоритет над общими параметрами и AI.</p>
 <div class="two"><div class="field"><label for="variant-focusX">Фокус X, %</label><input type="number" id="variant-focusX" min="0" max="100" value="50"></div><div class="field"><label for="variant-focusY">Фокус Y, %</label><input type="number" id="variant-focusY" min="0" max="100" value="50"></div></div>
@@ -218,9 +243,15 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 </details>
 </div>
 <div class="panel" role="tabpanel" id="tab-look" aria-labelledby="tabbtn-look" hidden>
+<details id="pins" class="section"><summary>Фиксация элементов</summary>
+<p class="tiny muted">Для новых композиций. Если места мало, плагин учтёт безопасные поля и предупредит об ограничениях.</p>
+<div class="two"><div class="field"><label for="logoWidth">Ширина логотипа</label><select id="logoWidth"><option value="0">Авто</option><option value="6">6% ширины</option><option value="8">8% ширины</option><option value="10">10% ширины</option><option value="12">12% ширины</option><option value="15">15% ширины</option><option value="18">18% ширины</option><option value="20">20% ширины</option><option value="22">22% ширины</option><option value="25">25% ширины</option><option value="30">30% ширины</option><option value="35">35% ширины</option><option value="40">40% ширины</option><option value="45">45% ширины</option><option value="50">50% ширины</option></select></div>
+<div class="field"><label for="ctaAnchor">Положение кнопки</label><select id="ctaAnchor"><option value="auto">Авто</option><option value="left">Внизу слева</option><option value="center">Внизу по центру</option><option value="right">Внизу справа</option></select></div></div>
+<div class="switchrow"><label for="lockSize">Фиксировать крупность по группам</label><input id="lockSize" type="checkbox" class="toggle"></div>
+<p class="tiny muted">Использует проценты Smart Framing. Если объект пересекается с текстом, он может стать меньше.</p></details>
 <details class="section" id="crop-section" open><summary>Изображение и композиция</summary>
 <div id="sf-head">
- <div class="switchrow"><label for="sf-on"><b>Smart Framing</b> · 2.2</label><input id="sf-on" type="checkbox" class="toggle" checked></div>
+ <div class="switchrow"><label for="sf-on"><b>Smart Framing</b> · 2.3</label><input id="sf-on" type="checkbox" class="toggle" checked></div>
  <div id="sf-guide" class="tiny muted">Проверьте главную область. Для таксы обведите морду с чашкой, для предмета — весь предмет.</div>
  <div class="sf-switch"><button type="button" id="sf-inner" aria-pressed="true">Главное</button><button type="button" id="sf-outer" aria-pressed="false">Окружение</button></div>
  <div id="sf-detail" class="tiny">Розовая рамка остаётся в кадре. Обведите её мышью.</div>
@@ -235,6 +266,8 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 <option value="portrait">Персонаж · сохранить фокус</option>
 <option value="photo">Фотофон · увеличить заполнение</option>
 <option value="classic">Для сравнения · профиль 2.1</option></select></div>
+<div class="switchrow"><label for="blendEdges">Продолжать фон по цветам краёв</label><input type="checkbox" class="toggle" id="blendEdges" checked></div>
+<p class="tiny muted">Мягкий переход на свободных полях фотографии. Работает локально, без дорисовки объектов.</p>
 <div class="switchrow"><label for="sf-spare">Использовать запас фото за краями мастера</label><input id="sf-spare" class="toggle" type="checkbox" checked></div>
 <div class="field"><label for="sf-group">Группа форматов</label><select id="sf-group"><option value="4">Сторис · 1080 × 1920</option><option value="3">Вертикали · 1080 × 1350</option><option value="2">Квадраты · 1080 × 1080</option><option value="1">Горизонтали · 1920 × 1080</option><option value="5">Узкие вертикали · 160 × 600</option><option value="0">Полосы · 728 × 90</option></select></div>
 <div class="switchrow"><label for="sf-auto">Автокрупность для группы</label><input id="sf-auto" class="toggle" type="checkbox" checked></div>
@@ -253,7 +286,7 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 <div class="two"><div class="field"><label>Фокус X, %</label><input type="number" id="focusX" value="50" min="0" max="100"></div><div class="field"><label>Фокус Y, %</label><input type="number" id="focusY" value="50" min="0" max="100"></div></div>
 <div class="two"><div class="field"><label>Масштаб, %</label><input type="number" id="zoom" value="100" min="100" max="500"></div><div class="field"><label>Изображение</label><select id="fit"><option value="cover">Заполнить область</option><option value="contain">Показать целиком</option></select></div></div>
 <div class="field"><label for="placement">Расстановка текста</label><select id="placement"><option value="auto">Авто — текст не закрывает объект</option><option value="master">Как в мастере — текст там же, где в мастере</option><option value="fixed">Всегда по основной схеме</option></select></div>
-<p class="tiny muted">«Авто»: плагин примеряет несколько схем (текст сверху, снизу, слева, справа) и выбирает ту, где текст не закрывает объект, лежит на спокойном фоне без деталей и хорошо читается. «Как в мастере»: текст всегда в той же части баннера, что и в мастере. Для отдельного формата положение можно задать на вкладке «Форматы» → «Настроить и проверить один размер». Выбранная схема видна в имени баннера.</p>
+<p class="tiny muted">«Авто»: плагин примеряет несколько схем (текст сверху, снизу, слева, справа) и выбирает ту, где текст не закрывает объект, лежит на спокойном фоне без деталей и хорошо читается. «Как в мастере»: текст всегда в той же части баннера, что и в мастере. Для отдельного формата положение можно задать на вкладке «Форматы» → «Сравнить композиции и настроить размер». Выбранная схема видна в имени баннера.</p>
 <div class="field"><label>В горизонтальных форматах</label><select id="visualSide"><option value="auto">Авто — по свободному месту</option><option value="right">Изображение справа</option><option value="left">Изображение слева</option></select></div>
 
 <div class="switchrow"><label for="fade">Мягкие края изображения</label><input type="checkbox" class="toggle" id="fade" checked></div>
@@ -261,6 +294,8 @@ try{window.localStorage.getItem('x')}catch(e){const m=new Map();Object.definePro
 <details id="beta-settings" open><summary>Автокоррекция и проверка</summary>
 <div class="switchrow"><label for="protect">Сохранять объект в кадре при «Авто»</label><input id="protect" class="toggle" type="checkbox" checked></div>
 <div class="switchrow"><label for="checkRender">Проверять контраст по готовому баннеру</label><input id="checkRender" class="toggle" type="checkbox" checked></div>
+<div class="switchrow"><label for="fixCta">Улучшать контраст подписи кнопки</label><input class="toggle" id="fixCta" type="checkbox" checked></div>
+<p class="tiny muted">Только светлый или тёмный нейтральный текст без привязки к стилям. Цвет кнопки сохраняется.</p>
 <div class="switchrow"><label for="autoInk">Менять светлый и тёмный текст по фону</label><input id="autoInk" class="toggle" type="checkbox" checked></div>
 <div class="switchrow"><label for="scrim">Добавлять подложку под текст</label><input type="checkbox" class="toggle" id="scrim" checked></div>
 <p class="tiny muted">Проверка идёт локально. Цвета замены — #101B32 и белый. Логотип, кнопка и точные копии сохраняют цвета мастера. Автокоррекция требует проверки контраста.</p>
@@ -350,7 +385,7 @@ function readCurrent(asChild=false,boot=false){
   const retry=!connected;
   captureTimer=setTimeout(()=>{
     finishCapture();
-    const text=connected?'Нет ответа на запрос выделения. Выберите один фрейм и повторите.':'Нет связи с Figma. Закройте плагин и откройте Banner Generator 2.2 Adaptive α2 из новой папки.';
+    const text=connected?'Нет ответа на запрос выделения. Выберите один фрейм и повторите.':'Нет связи с Figma. Закройте плагин и откройте Banner Generator 2.3 Studio α1 из новой папки.';
     captureNote(text,'error');setStatus(text,'error');refresh();
   },9000);
   post(retry?{type:'ready'}:{type:'capture',useSelected:asChild,id:asChild?linkedId:''});
@@ -417,8 +452,8 @@ function sfGetCore(){
 }
 function sfGroup(){
  const p=sfProfiles[Number(val('sf-group'))];
- const choice=val('sf-mode'),auto=['auto','scene','photo'].includes(choice);
- $('sf-auto').disabled=!auto;$('sf-auto').checked=auto&&!p.fixed;$('sf-spare').disabled=!auto;
+ const choice=val('sf-mode'),auto=!bool('lockSize')&&['auto','scene','photo'].includes(choice);
+ $('sf-auto').disabled=!auto;$('sf-auto').checked=auto&&!p.fixed;$('sf-spare').disabled=!['auto','scene','photo'].includes(choice);
  $('sf-hint').textContent=auto&&!p.fixed?'Для широких сцен плагин может увеличить объект. Ползунок переключит группу на ручную крупность.':'Размер задан вручную. При нехватке места плагин уменьшит объект.';
  $('sf-axis').textContent=val('sf-group')==='0'?'Высота объекта':'Ширина объекта';
  for(const k of sfKeys){$('sf-'+k).value=p[k];$('sf-'+k+'-out').textContent=(p[k]>0&&k!=='size'?'+':'')+p[k]+'%';}
@@ -428,6 +463,7 @@ function sfClear(){
  $('sf-grid').replaceChildren();$('sf-large').hidden=true;$('sf-large').replaceChildren();
 }
 function sfInvalidate(){
+ if(comparedKey&&!compareBusy)clearCompare();
  if(sfLinks.length){sfClear();$('sf-message').textContent='Настройки изменились. Обновите предпросмотр.';}
 }
 function sfLoad(saved){
@@ -482,7 +518,7 @@ function sfRender(m){
 for(const k of ['inner','outer'])$('sf-'+k).onclick=()=>{sfEditing=k;sfUi();drawSubject();};
 $('sf-group').onchange=sfGroup;
 $('sf-on').onchange=()=>{sfInvalidate();sfEditing='inner';sfUi();drawSubject();};
-for(const id of ['sf-mode','sf-spare','sf-auto'])$(id).onchange=()=>{
+for(const id of ['sf-mode','sf-spare','sf-auto','lockSize','blendEdges'])$(id).onchange=()=>{
  if(id==='sf-auto')sfProfiles[Number(val('sf-group'))].fixed=!bool('sf-auto');
  sfGroup();sfInvalidate();queueSave();
 };
@@ -502,6 +538,131 @@ document.querySelector('main').addEventListener('input',e=>{if(!['sf-group','bat
 function setStatus(text,kind=''){ $('status').textContent=text;$('status').className='status '+kind; }
 function largestFirst(a,b){return b[0]*b[1]-a[0]*a[1]||b[0]-a[0];}
 function getSizes(){let sizes=presets.filter(s=>selected.has(s.join('x')));const raw=String(val('custom')).trim();if(raw){for(const line of raw.split(/[\n;,]+/)){if(!line.trim())continue;const match=line.trim().match(/^(\d+)\s*[xх×*]\s*(\d+)$/i);if(!match)throw Error('Размер «'+line+'»: используйте запись 800x1200.');sizes.push([+match[1],+match[2]])}}const unique=[...new Map(sizes.map(s=>[s.join('x'),s])).values()];if(unique.length>60)throw Error('Максимум 60 форматов за запуск.');if(unique.some(s=>s.some(v=>v<32||v>6000)))throw Error('Каждая сторона: от 32 до 6000 px.');return unique.sort(largestFirst);}
+let layoutPins={},comparedKey='',compareLinks=[],compareBusy=false;
+let library=[],libraryReady=false,librarySaving=false,librarySelection='',removing='';
+function clearCompare(){
+  for(const uri of compareLinks)URL.revokeObjectURL(uri);
+  comparedKey='';compareLinks=[];
+  $('compare-grid').replaceChildren();$('compare-detail').hidden=true;
+  $('compare-large').removeAttribute('src');$('apply-layout').onclick=null;
+}
+$('compare-jump').onclick=()=>{
+  $('variant-section').open=true;$('variant-section').scrollIntoView({block:'start'});
+};
+function refreshStudio(hold){
+  if(comparedKey&&editingKey!==comparedKey)clearCompare();
+  const pin=layoutPins[editingKey];
+  $('layout-state').textContent=pin&&!bool('preserveMaster')?'Закреплено · '+pin:bool('preserveMaster')?'Для сравнения выключите режим адаптации.':'Выберите вариант для этого размера или оставьте автоматический выбор.';
+  $('auto-layout').hidden=!pin;disable($('auto-layout'),hold);
+  disable($('compare'),hold||!editingKey||bool('preserveMaster')||compareBusy);
+  disable($('apply-layout'),hold||!$('apply-layout').onclick);
+  disable($('fixCta'),running||!bool('checkRender')||!bool('autoInk'));
+  const stop=running||librarySaving||!libraryReady;
+  disable($('library-save'),stop||!platforms.length);
+  for(const id of ['library-remove','library-load','library-list'])disable($(id),stop||!library.length);
+  disable($('library-name'),stop);
+  const auto=['auto','scene','photo'].includes(val('sf-mode'));
+  disable($('sf-auto'),running||!auto||bool('lockSize'));
+  disable($('sf-spare'),running||!auto);
+  if(bool('lockSize'))$('sf-auto').checked=false;
+  disable($('blendEdges'),running||val('sf-mode')==='classic'||val('fillColor')==='custom');
+}
+$('compare').onclick=()=>{
+  if(!master||running||!editingKey)return;
+  try{
+    const sizes=getSizes(),trialSize=editingKey.split('x').map(Number);
+    stashVariant();clearTimeout(saveTimer);clearCompare();compareBusy=true;running=true;refresh();
+    setStatus('Готовим варианты…');
+    withAi(()=>post({type:'compare',masterId:master.id,trialSize,sizes,roles:roles(),options:options()}));
+  }catch(e){running=false;compareBusy=false;refresh();setStatus(e.message,'error');}
+};
+function showComparisons(m){
+  compareBusy=false;clearCompare();
+  if(!master||m.masterId!==master.id||editingKey!==m.key)return;
+  if(m.cancelled||!m.cards.length){setStatus(m.cancelled?'Сравнение отменено.':'Нет вариантов.');return;}
+  comparedKey=m.key;
+  const grid=$('compare-grid');
+  function select(index){
+    const c=m.cards[index];
+    for(const [i,b] of [...grid.children].entries())b.setAttribute('aria-pressed',String(i===index));
+    $('compare-detail').hidden=false;$('compare-large').src=compareLinks[index];
+    $('compare-info').textContent=[c.layout,c.notes,c.issue].filter(Boolean).join(' · ');
+    const btn=$('apply-layout');
+    btn.textContent=c.status==='failed'?'Есть ошибки в макете':'Применить к '+m.key.replace('x','×');
+    btn.onclick=c.status==='failed'?null:()=>{
+      if(running||editingKey!==m.key||master?.id!==m.masterId)return;
+      layoutPins[m.key]=c.layout;sfClear();refresh();saveNow();
+      setStatus('Вариант закреплён. Он применится при следующей генерации.','success');
+    };
+    disable(btn,running||!btn.onclick);
+  }
+  m.cards.forEach((card,i)=>{
+    const b=document.createElement('button'),pic=new Image();
+    const url=URL.createObjectURL(new Blob([new Uint8Array(card.bytes)],{type:'image/png'}));
+    compareLinks.push(url);pic.src=url;pic.alt=card.layout;b.type='button';
+    b.append(pic,(i+1)+' · '+card.layout+(card.status==='passed'?'':card.status==='failed'?' ✕':' ⚠'));
+    b.onclick=()=>{if(!running)select(i);};grid.append(b);
+  });
+  select(Math.max(0,m.cards.findIndex(c=>c.layout===layoutPins[m.key])));
+  $('variant-section').scrollIntoView({block:'start'});
+  setStatus(m.cards.length===1?'Для этого размера доступна одна схема.':'Выберите миниатюру и примените композицию.');
+  queueSave();
+}
+$('auto-layout').onclick=()=>{
+  delete layoutPins[editingKey];clearCompare();sfInvalidate();refresh();queueSave();
+  setStatus('Автоматический выбор восстановлен.');
+};
+for(const name of ['change','input'])document.querySelector('main').addEventListener(name,e=>{
+  if(e.target.closest('#format-library,#tab-result'))return;
+  if(comparedKey)clearCompare();
+  if(['fixCta','autoInk','checkRender','ctaAnchor','logoWidth','blendEdges','lockSize','preserveMaster','sf-mode','fillColor'].includes(e.target.id)){
+    sfInvalidate();refresh();
+  }
+});
+function receiveLibrary(m){
+  librarySaving=false;
+  if(m.type==='format-sets-error'){$('library-status').textContent=m.text;refresh();return;}
+  libraryReady=true;library=m.formatSets;
+  const list=$('library-list');list.replaceChildren();
+  if(!library.length)list.append(new Option('Нет сохранённых наборов',''));
+  for(const [i,x] of library.entries())list.append(new Option(x.name+' · '+x.sizes.length,String(i)));
+  const index=library.findIndex(s=>s.name===librarySelection);
+  if(index>=0)list.value=String(index);
+  $('library-status').textContent=m.saved?(librarySelection?'Набор сохранён.':'Набор удалён.'):'';
+  if(m.saved)$('library-name').value='';
+  refresh();
+}
+function storeLibrary(items,name){
+  librarySelection=name;librarySaving=true;refresh();
+  $('library-status').textContent='Сохраняем…';
+  post({type:'format-sets-save',formatSets:items});
+}
+$('library-save').onclick=()=>{
+  try{
+    const name=val('library-name').trim(),sizes=getSizes();
+    if(!name||!sizes.length)throw Error('Введите название и выберите хотя бы один размер.');
+    if(library.some(s=>s.name.toLowerCase()===name.toLowerCase()))throw Error('Это название занято. Введите другое.');
+    storeLibrary([...library,{name,sizes,platforms:[...activePlatforms]}],name);
+  }catch(e){$('library-status').textContent=e.message;}
+};
+$('library-load').onclick=()=>{
+  const entry=library[Number(val('library-list'))];if(!entry||running)return;
+  try{stashVariant();}catch(e){setStatus(e.message,'error');return;}
+  const known=new Set(presets.map(z=>z.join('x'))),keys=entry.sizes.map(z=>z.join('x'));
+  activePlatforms=new Set(entry.platforms);
+  selected=new Set(keys.filter(k=>known.has(k)));
+  $('custom').value=keys.filter(k=>!known.has(k)).join('\n');
+  clearCompare();sfInvalidate();refresh();queueSave();
+  $('library-status').textContent='Применён набор «'+entry.name+'».';
+};
+function disarmDelete(){removing='';$('library-remove').textContent='Удалить';}
+$('library-list').onchange=disarmDelete;
+$('library-remove').onclick=()=>{
+  const i=Number(val('library-list')),entry=library[i];if(!entry)return;
+  if(removing!==entry.name){removing=entry.name;$('library-remove').textContent='Точно?';setTimeout(disarmDelete,3500);return;}
+  disarmDelete();storeLibrary(library.filter((_,k)=>k!==i),'');
+};
+
 function refreshFormats(sizes){
   for(const el of document.querySelectorAll('.pack-toggle'))el.checked=activePlatforms.has(el.id.slice(5));
   for(const btn of document.querySelectorAll('#format-actions button'))disable(btn,running||!platforms.length);
@@ -621,16 +782,21 @@ function sceneStats(px,N){
       core={x:s.x+(s.w-w)*(right&&!left?.24:left&&!right?.76:.5),y:s.y,w,h};
     }
   }
-  const rims=[0,1,2,3].map(side=>{
+  const sampleRim=(side,start,end)=>{
     const values=[[],[],[]];
-    for(let i=0;i<N;i++)for(let d=0;d<Math.max(2,Math.floor(N*.045));d++){
+    for(let i=start;i<end;i++)for(let d=0;d<Math.max(2,Math.floor(N*.045));d++){
       const j=side===0?i*N+d:side===1?i*N+N-1-d:side===2?d*N+i:(N-1-d)*N+i;
       if(px[j*4+3]<240)continue;
       for(let k=0;k<3;k++)values[k].push(px[j*4+k]);
     }
     if(!values[0].length)return shade;
     return '#'+values.map(v=>v.sort((a,b)=>a-b)[Math.floor(v.length*.5)].toString(16).padStart(2,'0')).join('');
-  });
+  };
+  const rims=[0,1,2,3].map(side=>sampleRim(side,0,N));
+  for(let side=0;side<4;side++)for(let k=0;k<=8;k++){
+    const i=Math.round((N-1)*k/8),d=Math.max(2,Math.round(N/12));
+    rims.push(sampleRim(side,Math.max(0,i-d),Math.min(N,i+d+1)));
+  }
   return {luma:grid,busy,shade,edge,tint,subject,core,rims};
 
 }
@@ -709,14 +875,25 @@ function renderVariantPicker(){
   const root=$('variant-size');root.replaceChildren();for(const size of sizes){const op=document.createElement('option');op.value=size.join('x');op.textContent=size.join(' × ');root.append(op);}
   editingKey=sizes.some(s=>s.join('x')===editingKey)?editingKey:(sizes[0]?.join('x')||'');root.value=editingKey;renderVariantFields();
 }
-function selectedOverrides(){stashVariant();const result={};for(const size of getSizes()){const key=size.join('x');if(variantOverrides[key])result[key]=variantOverrides[key];}return result;}
-function options(){return {framing:sfRead(),protect:bool('protect'),autoInk:bool('autoInk'),checkRender:bool('checkRender'),enforceMinFont:bool('enforceMinFont'),variantOverrides:selectedOverrides(),preserveMaster:bool('preserveMaster'),visualMode:String(val('visualMode')),background:String(val('background')).slice(0,7),fit:String(val('fit')),focusX:Number(val('focusX')),focusY:Number(val('focusY')),zoom:Number(val('zoom')),minFont:Number(val('minFont')),visualSide:String(val('visualSide')),placement:String(val('placement')),fade:bool('fade'),trimLogo:bool('trimLogo'),outlineMissing:bool('outlineMissing'),aiPlan:String(val('aiPlan')),scrim:bool('scrim'),useAi:aiOn()&&subjectSource!=='user',aiScene:sceneAi,subjectManual:subjectSource==='user'&&!!subject,subject,luma:sceneInfo?.luma||null,busy:sceneInfo?.busy||null,rims:sceneInfo?.rims,tint:sceneInfo?.tint||null,shade:sceneInfo?.shade||null,edge:sceneInfo?.edge||null,imageFit:String(val('imageFit')),fillColor:String(val('fillColor')),extend:val('imageFit')!=='fill',platforms:[...activePlatforms],campaign:String(val('campaign')),alternates:alternates.map(a=>({id:a.id,subject:a.subject||null,luma:a.info?.luma||null,busy:a.info?.busy||null,rims:a.info?.rims,core:a.info?.core,tint:a.info?.tint||null,shade:a.info?.shade||null,edge:a.info?.edge||null,aiScene:a.ai||null}))};}
-const defaults={protect:true,autoInk:true,checkRender:true,campaign:'',exportFormat:'platform',imageFit:'auto',fillColor:'edge',scrim:true,enforceMinFont:true,preserveMaster:false,visualMode:'auto',fit:'cover',focusX:50,focusY:50,zoom:100,minFont:12,visualSide:'auto',placement:'auto',fade:true,trimLogo:true,outlineMissing:true,aiPlan:''};
+function selectedOverrides(){stashVariant();const result={};for(const size of getSizes()){const key=size.join('x');if(variantOverrides[key])result[key]=variantOverrides[key];
+    if(layoutPins[key])result[key]={...result[key],layoutKey:layoutPins[key],preserveMaster:bool('preserveMaster')&&!variantOverrides[key]};}return result;}
+function options(){return {
+  fixCta:bool('fixCta'),logoWidth:Number(val('logoWidth')),ctaAnchor:val('ctaAnchor'),blendEdges:bool('blendEdges'),lockSize:bool('lockSize'),
+  framing:sfRead(),protect:bool('protect'),autoInk:bool('autoInk'),checkRender:bool('checkRender'),enforceMinFont:bool('enforceMinFont'),variantOverrides:selectedOverrides(),preserveMaster:bool('preserveMaster'),visualMode:String(val('visualMode')),background:String(val('background')).slice(0,7),fit:String(val('fit')),focusX:Number(val('focusX')),focusY:Number(val('focusY')),zoom:Number(val('zoom')),minFont:Number(val('minFont')),visualSide:String(val('visualSide')),placement:String(val('placement')),fade:bool('fade'),trimLogo:bool('trimLogo'),outlineMissing:bool('outlineMissing'),aiPlan:String(val('aiPlan')),scrim:bool('scrim'),useAi:aiOn()&&subjectSource!=='user',aiScene:sceneAi,subjectManual:subjectSource==='user'&&!!subject,subject,luma:sceneInfo?.luma||null,busy:sceneInfo?.busy||null,rims:sceneInfo?.rims,tint:sceneInfo?.tint||null,shade:sceneInfo?.shade||null,edge:sceneInfo?.edge||null,imageFit:String(val('imageFit')),fillColor:String(val('fillColor')),extend:val('imageFit')!=='fill',platforms:[...activePlatforms],campaign:String(val('campaign')),alternates:alternates.map(a=>({id:a.id,subject:a.subject||null,luma:a.info?.luma||null,busy:a.info?.busy||null,rims:a.info?.rims,core:a.info?.core,tint:a.info?.tint||null,shade:a.info?.shade||null,edge:a.info?.edge||null,aiScene:a.ai||null}))};}
+const defaults={fixCta:true,logoWidth:0,ctaAnchor:'auto',blendEdges:true,lockSize:false,protect:true,autoInk:true,checkRender:true,campaign:'',exportFormat:'platform',imageFit:'auto',fillColor:'edge',scrim:true,enforceMinFont:true,preserveMaster:false,visualMode:'auto',fit:'cover',focusX:50,focusY:50,zoom:100,minFont:12,visualSide:'auto',placement:'auto',fade:true,trimLogo:true,outlineMissing:true,aiPlan:''};
 function applySettings(saved){
+  clearCompare();layoutPins={};
   sfLoad(saved?.options);
   alternates=[];variantOverrides=JSON.parse(JSON.stringify(saved?.options?.variantOverrides||{}));editingKey='';sizeSignature='!';
+  for(const [key,v] of Object.entries(variantOverrides)){
+    if(!v.layoutKey)continue;
+    layoutPins[key]=v.layoutKey;
+    delete v.layoutKey;
+    if(!Object.keys(v).some(k=>!['choice','preserveMaster'].includes(k)))delete variantOverrides[key];
+  }
   const opts={...defaults,background:master.background,...(saved?.options||{})};if(saved?.options&&saved.options.imageFit===undefined)opts.imageFit=saved.options.extend===false?'fill':'auto';
   for(const [k,v]of Object.entries(opts)){const el=$(k);if(!el)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=String(v);}
+  sfGroup();
   const sizes=saved?.sizes||(platforms.find(p=>p.id==='own')?.sizes||presets),known=new Set(presets.map(s=>s.join('x')));selected=new Set(sizes.map(s=>s.join('x')).filter(k=>known.has(k)));$('custom').value=sizes.filter(s=>!known.has(s.join('x'))).map(s=>s.join('x')).join('\n');
   if(saved?.roles)for(const k of keys){
     const was=saved.roles[k]||'',value=was&&!master.candidates.some(c=>c.id===was)?master.roles[k]||'':was;
@@ -752,8 +929,8 @@ $('variant-size').addEventListener('change',()=>{try{stashVariant();editingKey=v
 $('variant-enabled').addEventListener('change',()=>{if(!editingKey)return;if(bool('variant-enabled')){variantOverrides[editingKey]={focusX:Number(val('focusX')),focusY:Number(val('focusY')),zoom:Number(val('zoom')),headlineScale:1,visualSide:val('visualSide'),textPos:'auto',imageFit:'auto',preserveMaster:false};}else delete variantOverrides[editingKey];renderVariantFields();refresh();queueSave();});
 for(const k of variantFields)$('variant-'+k).addEventListener('input',()=>{try{stashVariant()}catch(e){setStatus(e.message,'error')}});
 $('trial').addEventListener('click',()=>{try{if(running||!master||!editingKey)return;const opts=options(),sizes=getSizes(),aiNeeded=needsAi();clearTimeout(saveTimer);running=true;refresh();const key=editingKey;withAi(()=>{setStatus('Готовим пробный ресайз…');post({type:'trial',masterId:master.id,trialSize:key.split('x').map(Number),roles:roles(),sizes,options:aiNeeded?options():opts});});}catch(e){running=false;refresh();setStatus(e.message,'error');}});
-document.querySelector('main').addEventListener('input',e=>{if(!['batch-select','confirm-update','variant-size','export-reviewed','qa-filter'].includes(e.target.id)&&!e.target.id.startsWith('ai-'))queueSave();});
-document.querySelector('main').addEventListener('change',e=>{if(!['batch-select','confirm-update','variant-size','export-reviewed','qa-filter'].includes(e.target.id)&&!e.target.id.startsWith('ai-'))queueSave();});
+document.querySelector('main').addEventListener('input',e=>{if(!e.target.closest('#format-library')&&!['batch-select','confirm-update','variant-size','export-reviewed','qa-filter'].includes(e.target.id)&&!e.target.id.startsWith('ai-'))queueSave();});
+document.querySelector('main').addEventListener('change',e=>{if(!e.target.closest('#format-library')&&!['batch-select','confirm-update','variant-size','export-reviewed','qa-filter'].includes(e.target.id)&&!e.target.id.startsWith('ai-'))queueSave();});
 document.querySelector('main').addEventListener('click',e=>{if(e.target.closest('.preset')||['crop','visual-preview'].includes(e.target.id))queueSave();});
 $('update').addEventListener('click',()=>{try{if(running||!master||!val('batch-select')||!bool('confirm-update'))return;clearTimeout(saveTimer);const sizes=getSizes();running=true;refresh();const batchId=val('batch-select');withAi(()=>{setStatus('Готовим обновление. Прежний набор пока не меняется…');post({type:'update',masterId:master.id,batchId,confirmed:true,roles:roles(),sizes,options:options()});});}catch(e){running=false;refresh();setStatus(e.message,'error');}});
 for(const k of ['focusX','focusY','zoom','visualSide'])for(const event of ['input','change'])$(k).addEventListener(event,()=>{if(editingKey&&!bool('variant-enabled'))renderVariantFields();});
@@ -768,6 +945,7 @@ $('capture-child').addEventListener('click',()=>readCurrent(true));
 // for bulk actions, while getSizes() adds any manually entered sizes.
 function chooseFormats(mode){
   if(running||!platforms.length)return;
+  clearCompare();sfInvalidate();
   try{stashVariant();}catch(e){setStatus(e.message,'error');return;}
   let groups=platforms;
   if(mode==='none')groups=[];
@@ -873,7 +1051,7 @@ async function ensureAi(){aiError='';const jobs=aiJobs();
   // The answer is stored in the master right away, so another run or a teammate does not pay for it again.
   if(jobs.length&&!aiError&&master)try{clearTimeout(saveTimer);post({type:'save-settings',masterId:master.id,roles:roles(),sizes:getSizes(),options:options()});}catch(_e){}}
 // Runs the AI step first when it is needed; the action itself always runs, with the local analysis as a fallback.
-function withAi(action){if(!needsAi()){action();return;}ensureAi().then(()=>{try{action();}catch(e){running=false;refresh();setStatus(e.message,'error');}});}
+function withAi(action){if(!needsAi()){action();return;}ensureAi().then(action).catch(e=>{compareBusy=false;sfWaiting=false;running=false;refresh();setStatus(e.message,'error');});}
 $('ai-run').addEventListener('click',()=>{if(running||!aiOn())return;sceneAi=null;savedAi=null;for(const a of alternates){a.ai=null;a.savedAi=null;}if(subjectSource==='user')subjectSource='auto';running=true;refresh();ensureAi().then(()=>{running=false;refresh();setStatus(aiError?'AI недоступен — '+aiError:'AI разобрал картинку. Проверьте рамку на превью.',aiError?'error':'success');});});
 // Manual mode: the same task and picture go to an ordinary ChatGPT or Claude chat; the JSON answer is pasted back.
 let chatImage=null;
@@ -959,6 +1137,7 @@ function refreshBeta(){
 
   const wait=pending||analyzing||alternates.some(a=>!a.info),hold=!master||running||wait;
   for(const k of ['beta-six','beta-all','beta-go'])disable($(k),hold);
+  refreshStudio(hold);
   if(wait)for(const k of ['run','trial','update'])disable($(k),true);
   for(const k of ['autoInk','scrim'])disable($(k),running||!bool('checkRender'));
   disable($('capture-child'),running||pending);
@@ -1004,15 +1183,18 @@ $('qa-download').onclick=()=>{
   const lines=[['Сборка','Мастер','Размер','Статус','Режим','Композиция','Проверено схем','Допустимо','Объект в кадре, %','Покрытие фото, %','Перекрыто, %','Коррекция','Контраст по ролям','Шрифты, px','Замечания']];
   for(const r of qaRows){
     const q=r.qa||{}, values=q.readings||[];
-    lines.push([r.build||'2.2.0-alpha.2',q.source||master?.name||'',r.w+'×'+r.h,r.status,q.mode,q.layout,q.tried,q.available,q.visible,q.coverage,q.overlap,(q.adjustments||[]).join(' / '),
+    lines.push([r.build||'2.3.0-alpha.1',q.source||master?.name||'',r.w+'×'+r.h,r.status,q.mode,q.layout,q.tried,q.available,q.visible,q.coverage,q.overlap,(q.adjustments||[]).join(' / '),
       values.map(x=>x.role+' '+(x.ratio?x.ratio+':1':'н/д')+' (цель '+x.target+')').join(' / '),
       values.filter(x=>x.px).map(x=>x.role+' '+x.px).join(' / '),r.issues.map(x=>x.code+' — '+x.text).join(' / ')]);
   }
-  download('Banner-Generator-2.2-results.csv',new TextEncoder().encode('\uFEFF'+lines.map(a=>a.map(col).join(';')).join('\r\n')),'text/csv;charset=utf-8');
+  download('Banner-Generator-2.3-results.csv',new TextEncoder().encode('\uFEFF'+lines.map(a=>a.map(col).join(';')).join('\r\n')),'text/csv;charset=utf-8');
 };
 
 window.addEventListener('message',e=>{const m=e.data?.pluginMessage;if(!m||typeof m.type!=='string'||m.bridge!==bridge)return;
  connected=true;
+ if(m.type==='format-sets'||m.type==='format-sets-error'){receiveLibrary(m);return;}
+ if(m.type==='compare-progress'){setStatus('Композиция '+m.index+' из '+m.total+'…');return;}
+ if(m.type==='compare-cards'){showComparisons(m);return;}
  if(m.type==='selection'){selectionStatus(m);return;}
  if(m.type==='capture-error'){
    finishCapture();const reason=m.text+(master?' Активным остался «'+master.name+'».':'');captureNote(reason,'error');setStatus(reason,'error');refresh();return;
@@ -1051,7 +1233,7 @@ window.addEventListener('message',e=>{const m=e.data?.pluginMessage;if(!m||typeo
  if(m.type==='reset-done'&&master?.id===m.masterId){$('save-status').textContent='Настройки сброшены: роли определены заново, форматы и параметры — по умолчанию.';setStatus('Настройки мастера сброшены. Подключение AI не менялось.','success');}
  if(m.type==='saved'&&master?.id===m.masterId)$('save-status').textContent='Настройки сохранены в мастере.';
  if(m.type==='save-error'&&master?.id===m.masterId)$('save-status').textContent='Не удалось сохранить: '+m.text;
- if(m.type==='status')setStatus(m.text);if(m.type==='error'){if(sfWaiting){sfWaiting=false;$('sf-message').textContent=m.text;}if(pending){finishCapture();captureNote(m.text,'error');}setStatus(m.text,'error');running=false;exportJob=null;refresh()}
+ if(m.type==='status')setStatus(m.text);if(m.type==='error'){if(compareBusy){compareBusy=false;clearCompare();}if(sfWaiting){sfWaiting=false;$('sf-message').textContent=m.text;}if(pending){finishCapture();captureNote(m.text,'error');}setStatus(m.text,'error');running=false;exportJob=null;refresh()}
  if(m.type==='busy'){running=m.value;$('cancel').style.display=running?'block':'none';refresh()}
  if(m.type==='progress')setStatus((sfWaiting?'Предпросмотр · ':'Создано ')+m.done+' из '+m.total+'…');
  if(m.type==='stored-report'){
@@ -1098,6 +1280,15 @@ function renderResults(res,cnt){const root=$('results');root.replaceChildren();
           withAi(()=>post({...req,options:options()}));
         }catch(e){running=false;refresh();setStatus(e.message,'error');}
       };body.append(another);
+      const review=document.createElement('button');review.type='button';review.className='next-variant';review.textContent='Сравнить';
+      review.onclick=()=>{
+        if(running)return;
+        const key=r.w+'x'+r.h;
+        if(![...$('variant-size').options].some(opt=>opt.value===key)){setStatus('Верните размер в набор.','error');return;}
+        $('variant-size').value=key;$('variant-size').dispatchEvent(new Event('change'));
+        if(editingKey!==key)return;
+        showTab('formats');$('variant-section').open=true;$('variant-section').scrollIntoView({block:'start'});$('compare').click();
+      };body.append(review);
     }
     const b=document.createElement('button');b.textContent='Показать';b.addEventListener('click',()=>post({type:'select-layer',id:r.id}));li.append(body,b);root.append(li);}
 }

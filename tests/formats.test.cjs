@@ -65,6 +65,20 @@ function checkFormatButtons(catalog) {
     verify(11,1,11);
     click('portrait');
     check(getSizes().length && getSizes().every(([w,h])=>h>w), 'vertical presets');
+    click('all');
+    send({type:'format-sets',formatSets:[{name:'Test',sizes:[[888,222],[300,250]],platforms:['own']}]});
+    click('library-load');
+    verify(2,1,2);
+    check($('custom').value==='888x222','custom library size');
+    const key=editingKey;
+    send({type:'compare-cards',masterId:data.id,key,cards:['left','right','below'].map(layout=>({
+      layout,bytes:[],status:'passed'
+    }))});
+    check($('compare-grid').children.length===3,'compare grid');
+    $('compare-grid').children[1].click();click('apply-layout');
+    check(options().variantOverrides[key].layoutKey==='right','pin');
+    click('auto-layout');
+    check(!options().variantOverrides[key]?.layoutKey,'unpin');
     document.body.dataset.result = 'FORMATS_OK';
   } catch (error) {
     document.body.dataset.result = 'FORMATS_ERROR ' + error.message;
